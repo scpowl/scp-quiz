@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 726 138" width="726" height="138" fill="none">
+  <!-- Faint chalk drafting bounding box -->
+  <rect x="3" y="3" width="720" height="132" stroke="#787c84" stroke-width="1.4" opacity="0.45"/>
+  <!-- Outer chalk notched plaque -->
+  <path
+    d="M 30 3.5 H 696 A 26.5 26.5 0 0 0 722.5 30 V 108 A 26.5 26.5 0 0 0 696 134.5 H 30 A 26.5 26.5 0 0 0 3.5 108 V 30 A 26.5 26.5 0 0 0 30 3.5 Z"
+    fill="#1d1e20"
+    stroke="#d8dbe0"
+    stroke-width="4.2"
+    stroke-linejoin="round"
+  />
+  <!-- Inner double-ruled chalk line (matching uploaded PC LOSE sketch!) -->
+  <path
+    d="M 35 11.5 H 691 A 23.5 23.5 0 0 0 714.5 35 V 103 A 23.5 23.5 0 0 0 691 126.5 H 35 A 23.5 23.5 0 0 0 11.5 103 V 35 A 23.5 23.5 0 0 0 35 11.5 Z"
+    stroke="#b0b4bc"
+    stroke-width="2"
+    opacity="0.72"
+  />
+</svg>

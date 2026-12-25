@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1125" width="2000" height="1125" fill="none">
+  <defs>
+    <!-- Classic Condensed Playing-Card Serif "W" + Crisp Spade Index -->
+    <g id="win-index">
+      <!-- Tall playing-card serif W centered around x=0, y=0..92 -->
+      <path fill="#0b0d14" d="
+        M -44 0 H -16 V 7 H -23 L -13 64 L -1 14 H -7 V 7 H 12 V 14 H 6 L 19 64 L 29 7 H 21 V 0 H 46 V 7 H 38 L 22 92 H 12 L 0 34 L -12 92 H -22 L -37 7 H -44 Z
+      "/>
+      <!-- Crisp Black Spade centered around x=0, y=106..196 -->
+      <path fill="#0b0d14" d="
+        M 0 108
+        C -10 124 -36 144 -36 164
+        C -36 177 -26 184 -15 184
+        C -8 184 -4 180 -2 175
+        C -3 185 -7 192 -15 196
+        H 15
+        C 7 192 3 185 2 175
+        C 4 180 8 184 15 184
+        C 26 184 36 177 36 164
+        C 36 144 10 124 0 108 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Royal Navy Playing Card Border with Top-Left & Bottom-Right Index Cutouts -->
+  <path
+    d="M 164 60 H 1938 V 846"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 1836 1065 H 62 V 279"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left W + Spade -->
+  <use href="#win-index" transform="translate(90, 56)" />
+
+  <!-- Bottom-Right Inverted W + Spade -->
+  <use href="#win-index" transform="translate(1910, 1069) rotate(180)" />
+</svg>

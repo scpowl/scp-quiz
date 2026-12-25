@@ -1,0 +1,80 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — THEATRICAL VELVET CURTAIN TRANSITION (3.00s / 10 Frames)
+   Home PLAY Button -> Crimson Velvet Curtain Close -> Crown x Q Emblem ->
+   Tie-Back Curtain Open -> Play Screen Start
+   ========================================================================== */
+
+.play-curtain-overlay {
+  position: absolute;
+  inset: 0;
+  min-block-size: 100%;
+  z-index: 9999;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  contain: layout style paint;
+}
+
+.play-curtain-overlay.is-active {
+  display: block;
+  pointer-events: all;
+}
+
+.play-curtain-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Central Royal Gold "Crown x Q" Emblem (Frame 06: 1.30s - 1.70s) */
+.play-curtain-emblem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(30%, 380px);
+  aspect-ratio: 1 / 1;
+  transform: translate3d(-50%, -50%, 0) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  filter:
+    drop-shadow(0 6px 18px rgba(32, 4, 8, 0.72))
+    drop-shadow(0 0 18px rgba(242, 200, 98, 0.34));
+}
+
+.play-curtain-overlay[data-device="mobile"] .play-curtain-emblem {
+  width: min(64%, 300px);
+}
+
+.play-curtain-emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Reduced-Motion 0.35s Crossfade Veil (Spec Section 3 Accessibility) */
+.play-curtain-reduced-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #5c0b14 0%, #260409 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 175ms ease-in-out;
+}
+
+.play-curtain-reduced-veil.is-shown {
+  opacity: 1;
+}
+
+/* Mobile 100lvh Full-Bleed Safeguard (prevents bottom gap on iOS Safari toolbar collapse) */
+@supports (height: 100lvh) {
+  .sim-page.is-frameless .play-curtain-overlay {
+    min-block-size: 100lvh;
+  }
+}

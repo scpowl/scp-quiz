@@ -1,0 +1,452 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — INTRO FLOW (SOUND ON/OFF -> 1s FADE -> TITLE -> 1s FADE -> HOME)
+   Faithful to 音声オンオフ.html & renovated 新タイトル.html (PC 16:9 & Mobile 9:16)
+   ========================================================================== */
+
+.intro-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+  display: none;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.intro-layer.is-active {
+  display: flex;
+}
+
+/* ==========================================================================
+   SCREEN 1: SOUND ON / OFF SELECTION (音声オンオフ.html)
+   ========================================================================== */
+.intro-sound-screen {
+  --on-body: #ae1124;
+  --on-accent: #dca832;
+  --off-body: #183f9e;
+  --off-accent: #36acea;
+  --inactive-body: #292b37;
+  --inactive-accent: #8a8e9a;
+  --icon-active: #ffffff;
+
+  background: #000000;
+  color: #ffffff;
+  font-family: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.intro-sound-inner {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 6cqh, 44px);
+}
+
+.intro-chip-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(28px, 8cqw, 56px);
+  width: 100%;
+}
+
+.intro-chip-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  outline: none;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-chip-btn:hover {
+  transform: translateY(-2px);
+}
+
+.intro-chip-btn:active {
+  transform: scale(0.95);
+}
+
+.intro-chip-btn:focus-visible .intro-chip-svg {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 6px;
+  border-radius: 50%;
+}
+
+.intro-chip-svg {
+  width: clamp(118px, 31cqw, 176px);
+  height: clamp(118px, 31cqw, 176px);
+  display: block;
+  overflow: visible;
+}
+
+.intro-layer[data-device="pc"] .intro-chip-svg {
+  width: clamp(136px, 14cqw, 178px);
+  height: clamp(136px, 14cqw, 178px);
+}
+
+.intro-chip-label {
+  font-size: clamp(18px, 4.2cqw, 24px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  transition: color 0.22s ease;
+}
+
+.intro-layer[data-device="pc"] .intro-chip-label {
+  font-size: clamp(18px, 1.9cqw, 24px);
+}
+
+.intro-chip-body,
+.intro-chip-inner-disc,
+.intro-chip-stripes,
+.intro-chip-ring,
+.intro-chip-icon-fill,
+.intro-chip-icon-stroke {
+  transition: fill 0.22s ease, stroke 0.22s ease;
+}
+
+/* Inactive Chip */
+.intro-chip-btn .intro-chip-body,
+.intro-chip-btn .intro-chip-inner-disc {
+  fill: var(--inactive-body);
+}
+.intro-chip-btn .intro-chip-stripes,
+.intro-chip-btn .intro-chip-icon-fill {
+  fill: var(--inactive-accent);
+}
+.intro-chip-btn .intro-chip-ring,
+.intro-chip-btn .intro-chip-icon-stroke {
+  stroke: var(--inactive-accent);
+}
+.intro-chip-btn .intro-chip-label {
+  color: var(--inactive-accent);
+}
+
+/* ON Active Chip */
+.intro-chip-btn.is-on.active .intro-chip-body,
+.intro-chip-btn.is-on.active .intro-chip-inner-disc {
+  fill: var(--on-body);
+}
+.intro-chip-btn.is-on.active .intro-chip-stripes {
+  fill: var(--on-accent);
+}
+.intro-chip-btn.is-on.active .intro-chip-ring {
+  stroke: var(--on-accent);
+}
+.intro-chip-btn.is-on.active .intro-chip-icon-fill {
+  fill: var(--icon-active);
+}
+.intro-chip-btn.is-on.active .intro-chip-icon-stroke {
+  stroke: var(--icon-active);
+}
+.intro-chip-btn.is-on.active .intro-chip-label {
+  color: var(--on-accent);
+}
+
+/* OFF Active Chip */
+.intro-chip-btn.is-off.active .intro-chip-body,
+.intro-chip-btn.is-off.active .intro-chip-inner-disc {
+  fill: var(--off-body);
+}
+.intro-chip-btn.is-off.active .intro-chip-stripes {
+  fill: var(--off-accent);
+}
+.intro-chip-btn.is-off.active .intro-chip-ring {
+  stroke: var(--off-accent);
+}
+.intro-chip-btn.is-off.active .intro-chip-icon-fill {
+  fill: var(--icon-active);
+}
+.intro-chip-btn.is-off.active .intro-chip-icon-stroke {
+  stroke: var(--icon-active);
+}
+.intro-chip-btn.is-off.active .intro-chip-label {
+  color: var(--off-accent);
+}
+
+.intro-notice-go-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.intro-sound-notice {
+  font-size: clamp(14px, 3.6cqw, 17px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #d8dce4;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.intro-layer[data-device="pc"] .intro-sound-notice {
+  font-size: clamp(15px, 1.4cqw, 18px);
+}
+
+.intro-go-trigger {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 14px 48px;
+  min-width: 140px;
+  min-height: 56px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: clamp(28px, 7cqw, 38px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  line-height: 1;
+  color: #ffffff;
+  outline: none;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.intro-layer[data-device="pc"] .intro-go-trigger {
+  font-size: clamp(30px, 3.0cqw, 40px);
+}
+
+.intro-go-trigger:hover {
+  opacity: 0.82;
+  transform: scale(1.04);
+}
+
+.intro-go-trigger:active {
+  opacity: 0.65;
+  transform: scale(0.95);
+}
+
+.intro-go-trigger:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* ==========================================================================
+   SCREEN 2: RENOVATED TITLE SCREEN (新タイトル.html + PlayCurtainTransition)
+   ========================================================================== */
+.intro-title-screen {
+  position: absolute;
+  inset: 0;
+  background: #0a2e1d;
+  cursor: default;
+}
+
+.intro-title-screen.is-ready {
+  cursor: pointer;
+}
+
+/* Background Wallpaper: PC uses exact 16:9 title-bg.webp; Mobile uses seamless native diamond casino lattice */
+.intro-title-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.intro-title-frame-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* Mobile 9:16 Native Diamond Lattice & Poker-Suit Bottom Trim (no 16:9 distortion!) */
+.intro-title-mobile-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(25, 118, 72, 0.42) 0%, rgba(7, 44, 27, 0.25) 55%, rgba(4, 24, 15, 0.72) 100%),
+    repeating-linear-gradient(45deg, transparent 0, transparent 34px, rgba(226, 188, 92, 0.22) 34px, rgba(226, 188, 92, 0.22) 35.5px),
+    repeating-linear-gradient(-45deg, transparent 0, transparent 34px, rgba(226, 188, 92, 0.22) 34px, rgba(226, 188, 92, 0.22) 35.5px),
+    #0b4128;
+}
+
+.intro-title-mobile-trim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4.8cqh;
+  min-height: 28px;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #981422 0%, #6b0a14 100%);
+  border-top: 2.5px solid #e7c266;
+  border-bottom: 2.5px solid #e7c266;
+  color: #f3cf72;
+  font-size: 14px;
+  letter-spacing: 0.35em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.intro-title-screen[data-device="mobile"] .intro-title-bg-img,
+.intro-title-screen[data-device="mobile"] .intro-title-frame-img {
+  display: none;
+}
+
+.intro-title-screen[data-device="mobile"] .intro-title-mobile-bg {
+  display: block;
+}
+
+.intro-title-screen[data-device="mobile"] .intro-title-mobile-trim {
+  display: flex;
+}
+
+/* Title Curtain Mount (uses our silky 60fps PlayCurtainTransition above bg/frame, below Logo!) */
+.intro-title-curtain-host {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.intro-title-curtain-host .play-curtain-overlay {
+  z-index: 15;
+}
+
+/* Center SCP QUIZ ROYAL Logo (appears right as the curtain finishes opening!) */
+.intro-title-logo-wrap {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 60.8%;
+  z-index: 25;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.14);
+  opacity: 0;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.intro-title-screen[data-device="mobile"] .intro-title-logo-wrap {
+  top: 43%;
+  width: 86%;
+}
+
+.intro-title-logo-wrap img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+}
+
+.intro-title-logo-wrap.is-shown {
+  animation: introLogoPopIn 0.48s cubic-bezier(0.16, 1.26, 0.3, 1) forwards;
+}
+
+@keyframes introLogoPopIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.14);
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* Plain "TAP TO START" text below the logo */
+.intro-tap-start {
+  position: absolute;
+  top: 84%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: "Inter", "Noto Sans JP", sans-serif;
+  font-size: clamp(14px, 2.2cqw, 24px);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  color: #fff4d2;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.85),
+    0 0 14px rgba(255, 210, 95, 0.45);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.intro-title-screen[data-device="mobile"] .intro-tap-start {
+  top: 76%;
+  font-size: clamp(16px, 4.6cqw, 22px);
+}
+
+.intro-tap-start.is-shown {
+  animation:
+    introTapFadeIn 0.32s ease-out 0.28s forwards,
+    introTapBlink 2.2s ease-in-out 0.60s infinite;
+}
+
+@keyframes introTapFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes introTapBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.24; }
+}
+
+/* ==========================================================================
+   1.00s BLACK FADE VEIL (Sound ON/OFF -> Title AND Title -> Home)
+   ========================================================================== */
+.intro-fade-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 9998;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  display: none;
+}
+
+.intro-fade-veil.is-active {
+  display: block;
+  pointer-events: all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-title-logo-wrap.is-shown {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .intro-tap-start.is-shown {
+    animation: none;
+    opacity: 1;
+  }
+}

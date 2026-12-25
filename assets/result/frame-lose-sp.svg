@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1125 2000" width="1125" height="2000" fill="none">
+  <defs>
+    <g id="lose-index-sp">
+      <path fill="#ffffff" d="
+        M -38 0 H 8 V 10 H -5 V 106 H 18 C 27 106 32 97 36 80 H 44 L 40 118 H -38 V 108 H -25 V 10 H -38 Z
+      "/>
+      <!-- Left half of cracked spade -->
+      <path fill="#ffffff" d="
+        M -4 146
+        C -18 167 -48 190 -48 214
+        C -48 231 -35 240 -22 240
+        C -15 240 -10 237 -6 233
+        L -14 214 L 3 199 L -11 181 L 1 164 Z
+      "/>
+      <!-- Right half of cracked spade -->
+      <path fill="#ffffff" d="
+        M 5 142
+        L 13 163 L -1 181 L 13 200 L -1 217 L 5 231
+        C 9 236 15 240 23 240
+        C 37 240 48 230 48 214
+        C 48 189 20 164 5 142 Z
+      "/>
+      <!-- Stem foot -->
+      <path fill="#ffffff" d="
+        M -2 228 C -3 240 -9 249 -19 254 H 20 C 10 249 5 240 4 228 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Crisp White Playing Card Border (Mobile 9:16; sits behind overlapping LOSE! ribbon!) -->
+  <path
+    d="M 218 162 H 971 V 1612"
+    stroke="#ffffff"
+    stroke-width="10"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 907 1840 H 152 V 386"
+    stroke="#ffffff"
+    stroke-width="10"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left L + Cracked Spade -->
+  <use href="#lose-index-sp" transform="translate(138, 96)" />
+
+  <!-- Bottom-Right Inverted L + Cracked Spade -->
+  <use href="#lose-index-sp" transform="translate(987, 1904) rotate(180)" />
+</svg>

@@ -1,0 +1,962 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — Hamburger Menu:
+   - PC: Right-edge Sliding Sidebar Drawer (inside 16:9 PC viewport)
+   - Mobile: Full-Screen Menu (100% of 9:16 phone viewport / 100dvw x 100dvh)
+   Built with Modern Web Guidance: native <dialog>, top-layer @starting-style
+   + overlay + allow-discrete, accessible tabs, and standard scrollbar styling.
+   ========================================================================== */
+
+/* Enable interactive hamburger menu button in HUD */
+.hud-top .menu-btn {
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition:
+    transform 160ms var(--ease-out-expo),
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.hud-top .menu-btn:hover {
+  border-color: #f8e4a8;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.52),
+    0 0 14px rgba(235, 200, 114, 0.32),
+    inset 0 1px 1px rgba(255, 244, 210, 0.4);
+  transform: scale(1.06);
+}
+
+.hud-top .menu-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   Native <dialog> Top-Layer Base & Entry/Exit Animation
+   (Scope display strictly to dialog[open]; animate display + overlay)
+   ========================================================================== */
+.menu-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #f4f4f6;
+  font-family: var(--font-sans);
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+}
+
+.menu-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.menu-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   PC RIGHT-EDGE SIDEBAR DRAWER (Instant Open/Close — No Fade or Slide)
+   ========================================================================== */
+.menu-dialog--pc[open] {
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  position: fixed;
+  inset-inline-start: var(--dlg-x, 0px);
+  inset-block-start: var(--dlg-y, 0px);
+  inline-size: var(--dlg-w, 100dvw);
+  block-size: var(--dlg-h, 100dvh);
+  border-radius: var(--dlg-r, 0px);
+  background: rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+}
+
+.menu-dialog--pc[open]::backdrop {
+  background-color: rgba(0, 0, 0, 0.36);
+}
+
+/* PC Right-Edge Sidebar Sheet */
+.menu-dialog--pc .menu-shell {
+  inline-size: clamp(320px, 41%, 520px);
+  max-inline-size: 88%;
+  block-size: 100%;
+  background: linear-gradient(180deg, #17171d 0%, #111116 100%);
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    -20px 0 56px rgba(0, 0, 0, 0.72),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05);
+  container: menu-dlg / size;
+}
+
+/* ==========================================================================
+   MOBILE MENU SCREEN (True Full-Screen Page Transition — Not a Popup/Dialog)
+   Renders directly inside .sp-viewport as a full screen view (no backdrop).
+   ========================================================================== */
+.menu-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  background: linear-gradient(180deg, #131317 0%, #0e0e11 100%);
+  color: #f4f4f6;
+  font-family: var(--font-sans);
+  overflow: hidden;
+  container: menu-dlg / size;
+}
+
+.menu-screen[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   Shared Menu Shell Structure (Header + Tabs Pinned, Panels Fill Remainder)
+   ========================================================================== */
+.menu-shell {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  position: relative;
+}
+
+.menu-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.10);
+  flex: none;
+}
+
+.menu-dialog--pc .menu-title-row {
+  padding: 2.6cqb 4.4cqi 2.2cqb 5.4cqi;
+}
+
+.menu-screen .menu-title-row {
+  padding: 2.8cqb 4.5cqi 2.2cqb 5.5cqi;
+}
+
+.menu-brand-title {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.menu-dialog--pc .menu-brand-title {
+  font-size: clamp(13px, 3.3cqi, 16px);
+}
+
+.menu-screen .menu-brand-title {
+  font-size: clamp(13px, 4.1cqi, 17px);
+}
+
+/* Close X button */
+.menu-close-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  inline-size: clamp(28px, 7.6cqi, 36px);
+  block-size: clamp(28px, 7.6cqi, 36px);
+  transition: color 140ms ease, background-color 140ms ease, scale 120ms ease;
+}
+
+.menu-close-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.menu-close-btn:active {
+  scale: 0.92;
+}
+
+.menu-close-btn svg {
+  inline-size: 54%;
+  block-size: 54%;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+/* 4-Column Equal Tab Bar (戦績 / 履歴 / セーブ / 設定 — Single Row per Modern Web Guidance) */
+.menu-top-bar {
+  display: block;
+  flex: none;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.menu-tablist {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  inline-size: 100%;
+}
+
+.menu-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  position: relative;
+  color: rgba(255, 255, 255, 0.45);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.menu-dialog--pc .menu-tab {
+  padding: 2.1cqb 1.2cqi;
+  font-size: clamp(12px, 2.95cqi, 15px);
+}
+
+.menu-screen .menu-tab {
+  padding: 2.35cqb 1.2cqi;
+  font-size: clamp(12px, 3.55cqi, 15.5px);
+}
+
+.menu-tab + .menu-tab {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.menu-tab:hover {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.menu-tab[aria-selected="true"] {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.menu-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  border-block-end: 2.5px solid #ffffff;
+}
+
+/* ==========================================================================
+   Tab Panels Container (Locked height — NO outer scroll so ONLY history list scrolls!)
+   ========================================================================== */
+.menu-panels {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.menu-panel {
+  grid-area: 1 / 1;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.menu-panel[hidden],
+.menu-panel[hidden="until-found"] {
+  content-visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.menu-panel:not([hidden]) {
+  position: relative;
+  z-index: 2;
+}
+
+.menu-panel-inner {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-dialog--pc .menu-panel-inner {
+  padding: 3.6cqb 4.8cqi 3.6cqb;
+}
+
+.menu-screen .menu-panel-inner {
+  padding: 3.6cqb 5.0cqi 3.2cqb;
+}
+
+/* ==========================================================================
+   TAB 1: 戦績 (2×2 Grid optimized for both PC Sidebar & Mobile Full-Screen)
+   Uses the 4 SVG icons from scp_quiz_royal_stats_icons.zip!
+   ========================================================================== */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.2cqb 3.4cqi;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 1.4cqb;
+  padding: 3.4cqb 2.2cqi 3.0cqb;
+  min-inline-size: 0;
+  min-block-size: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* PC Sidebar Stat Card: dark rounded card with bold sans value */
+.menu-dialog--pc .stat-card {
+  background: #1f1f26;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  block-size: clamp(92px, 28cqb, 210px);
+}
+
+.menu-dialog--pc .stat-icon {
+  inline-size: clamp(40px, 13.5cqi, 62px);
+  block-size: clamp(40px, 13.5cqi, 62px);
+  object-fit: contain;
+  margin-block-end: 0.4cqb;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.menu-dialog--pc .stat-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6cqb;
+}
+
+.menu-dialog--pc .stat-label {
+  font-size: clamp(10.5px, 2.75cqi, 13px);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.66);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.menu-dialog--pc .stat-value {
+  font-size: clamp(22px, 7.2cqi, 36px);
+  font-weight: 800;
+  line-height: 1.08;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile Stat Card: Vertical centered with classic serif value */
+.menu-screen .stat-card {
+  border-radius: 2px;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  block-size: 31cqb;
+}
+
+.menu-screen .stat-icon {
+  inline-size: 17cqi;
+  block-size: 17cqi;
+  object-fit: contain;
+  margin-block-end: 0.6cqb;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.menu-screen .stat-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.0cqb;
+}
+
+.menu-screen .stat-label {
+  font-size: 3.1cqi;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.66);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.menu-screen .stat-value {
+  font-family: Georgia, 'Times New Roman', 'Noto Serif JP', serif;
+  font-size: 9.2cqi;
+  font-weight: 400;
+  line-height: 1.05;
+  color: #f6f6f8;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-footer-rule {
+  display: block;
+  margin-block-start: auto;
+  padding-block-start: 2.2cqb;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* ==========================================================================
+   TAB 2: 履歴 (Pinned Filter Bar + Dedicated Scrollable 30-Item Detailed List)
+   Faithful to uploaded history card: [○/× badge] + timestamp, Question text,
+   hairline divider, YOU: <green/red>  ANS: <gold>. No stage name.
+   ========================================================================== */
+#panel-history .menu-panel-inner {
+  padding-block-end: 2.2cqb;
+}
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  padding-block-end: 2.0cqb;
+  margin-block-end: 1.8cqb;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.history-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-count {
+  font-size: clamp(11px, 2.8cqi, 13px);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.48);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.filter-pill {
+  appearance: none;
+  min-inline-size: clamp(42px, 11.5cqi, 54px);
+  block-size: clamp(26px, 3.6cqb, 31px);
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.74);
+  font-family: var(--font-sans);
+  font-size: clamp(11px, 2.8cqi, 13px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, scale 120ms ease;
+}
+
+.filter-pill:hover {
+  border-color: rgba(255, 255, 255, 0.58);
+  color: #ffffff;
+}
+
+.filter-pill:active {
+  scale: 0.95;
+}
+
+.filter-pill[aria-pressed="true"] {
+  background: #f4f4f6;
+  border-color: #f4f4f6;
+  color: #141418;
+}
+
+.filter-pill svg {
+  inline-size: 1.05em;
+  block-size: 1.05em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+}
+
+/* Dedicated Scrollable Container ONLY for History List (Modern Web Guidance scrollbar styling) */
+.history-scroll-area {
+  --scrollbar-thumb: #6f788a;
+  --scrollbar-track: #181920;
+
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding-inline-end: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .history-scroll-area {
+    scrollbar-width: auto;
+  }
+  .history-scroll-area::-webkit-scrollbar {
+    width: 8px;
+  }
+  .history-scroll-area::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 999px;
+  }
+  .history-scroll-area::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Detailed History Card (Exact visual structure of uploaded reference image, without stage name) */
+.history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 11px;
+  border-radius: 10px;
+  background: #1a1b22;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.menu-screen .history-card {
+  background: #15161c;
+  padding: 11px 13px 10px;
+}
+
+.history-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.history-status-badge {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 24px;
+  border-radius: 6px;
+  flex: none;
+}
+
+.history-status-badge--ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  color: #46e0a2;
+}
+
+.history-status-badge--ng {
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.24);
+  color: #fb7185;
+}
+
+.history-status-badge svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.history-time {
+  font-size: clamp(11px, 2.75cqi, 12.5px);
+  font-weight: 600;
+  color: #8b95a7;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-question {
+  margin: 0;
+  font-size: clamp(12.5px, 3.2cqi, 14.5px);
+  font-weight: 700;
+  line-height: 1.48;
+  color: #f3f5f8;
+  letter-spacing: 0.01em;
+}
+
+.history-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: clamp(11.5px, 2.95cqi, 13.5px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.history-ans-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.history-ans-label {
+  color: #8b95a7;
+  font-size: 0.9em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.history-ans-you--ok {
+  color: #48e2a2;
+}
+
+.history-ans-you--ng {
+  color: #fb7185;
+}
+
+.history-ans-correct {
+  color: #f0c040;
+}
+
+/* Pagination Footer (Hidden automatically when all <= 30 items fit on Page 1) */
+.history-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding-block-start: 12px;
+  flex: none;
+}
+
+.history-pager[hidden] {
+  display: none;
+}
+
+.pager-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  border-radius: 6px;
+  inline-size: 30px;
+  block-size: 30px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+
+.pager-btn:not(:disabled):hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pager-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.pager-btn svg {
+  inline-size: 14px;
+  block-size: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pager-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   TAB 3: セーブ (Stacked Horizontal Cards optimized for PC Sidebar & Mobile)
+   ========================================================================== */
+.save-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: 2.6cqb;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.save-card-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4.2cqb 6.2cqi;
+  border-radius: 8px;
+  background: #1d1d24;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #f4f4f6;
+  font-family: var(--font-sans);
+  block-size: clamp(76px, 22.5cqb, 148px);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 150ms var(--ease-out-expo);
+}
+
+.menu-screen .save-card-btn {
+  border-radius: 6px;
+  background: #17171b;
+  block-size: 24.5cqb;
+}
+
+.save-card-btn:hover {
+  background: #25252e;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.save-card-btn:active {
+  transform: scale(0.985);
+}
+
+.save-card-btn svg {
+  inline-size: clamp(38px, 13.5cqi, 56px);
+  block-size: clamp(38px, 13.5cqi, 56px);
+  flex: none;
+  stroke: #f0f0f2;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.save-card-label {
+  font-size: clamp(14px, 4.0cqi, 17px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.save-feedback {
+  flex: none;
+  margin: 1.8cqb 0 0;
+  min-block-size: 2.6cqb;
+  text-align: center;
+  font-size: clamp(11px, 2.8cqi, 13px);
+  color: var(--gold-bright);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.save-feedback.is-visible {
+  opacity: 1;
+}
+
+.save-version-footer {
+  display: block;
+  margin: auto 0 0;
+  padding-block-start: 2cqb;
+  text-align: center;
+  font-size: clamp(10.5px, 2.8cqi, 12.5px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.44);
+}
+
+/* ==========================================================================
+   TAB 4: 設定 (Native HTML <input type="checkbox" switch> + Styled Fallback)
+   ========================================================================== */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.8cqb;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.settings-list::-webkit-scrollbar {
+  display: none;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3.2cqi;
+  padding: 2.6cqb 4.4cqi;
+  border-radius: 10px;
+  background: #1f1f26;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.menu-screen .setting-row {
+  border-radius: 8px;
+  background: #16161b;
+  padding: 2.8cqb 4.6cqi;
+}
+
+.setting-row:hover {
+  background: #262630;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.setting-row--hardcore:has(.setting-switch:checked) {
+  border-color: rgba(235, 75, 80, 0.52);
+  background: linear-gradient(90deg, rgba(120, 22, 34, 0.26) 0%, #1f1f26 70%);
+}
+
+.setting-row--calm:has(.setting-switch:checked) {
+  border-color: rgba(84, 200, 152, 0.52);
+  background: linear-gradient(90deg, rgba(18, 92, 62, 0.28) 0%, #1f1f26 72%);
+}
+
+@supports not selector(:has(*)) {
+  .setting-row--hardcore.is-checked {
+    border-color: rgba(235, 75, 80, 0.52);
+    background: linear-gradient(90deg, rgba(120, 22, 34, 0.26) 0%, #1f1f26 70%);
+  }
+  .setting-row--calm.is-checked {
+    border-color: rgba(84, 200, 152, 0.52);
+    background: linear-gradient(90deg, rgba(18, 92, 62, 0.28) 0%, #1f1f26 72%);
+  }
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5cqb;
+  min-inline-size: 0;
+}
+
+.setting-title {
+  font-size: clamp(13px, 3.4cqi, 16px);
+  font-weight: 700;
+  color: #f6f6f8;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+.menu-screen .setting-title {
+  font-size: clamp(13.5px, 3.9cqi, 16.5px);
+}
+
+.setting-desc {
+  font-size: clamp(10.5px, 2.55cqi, 12.5px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
+  line-height: 1.38;
+}
+
+.menu-screen .setting-desc {
+  font-size: clamp(11px, 2.95cqi, 13px);
+}
+
+/* Native HTML <input type="checkbox" switch> base styling (Safari 17.4+) */
+.setting-switch {
+  flex: none;
+  margin: 0;
+  accent-color: #d8b55d;
+  cursor: pointer;
+}
+
+.setting-switch--danger {
+  accent-color: #e5485d;
+}
+
+.setting-switch--calm {
+  accent-color: #3db885;
+}
+
+.setting-switch:focus-visible {
+  outline: 3px solid #f8e4a8;
+  outline-offset: 3px;
+}
+
+/* Styled Slide-Switch Fallback for browsers without native <input switch> (Chrome / Edge / Firefox) */
+.setting-switch.is-fallback-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: clamp(46px, 12.2cqi, 54px);
+  block-size: clamp(26px, 6.8cqi, 30px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.setting-switch.is-fallback-switch::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2.5px;
+  inline-size: calc(clamp(26px, 6.8cqi, 30px) - 8px);
+  block-size: calc(clamp(26px, 6.8cqi, 30px) - 8px);
+  border-radius: 50%;
+  background: #f4f4f6;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: transform 200ms var(--ease-out-expo), background-color 160ms ease;
+}
+
+.setting-switch.is-fallback-switch:checked {
+  background: linear-gradient(180deg, #e2c16b 0%, #c49c42 100%);
+  border-color: #f4da92;
+  box-shadow: 0 0 12px rgba(226, 193, 107, 0.36);
+}
+
+.setting-switch.is-fallback-switch:checked::before {
+  transform: translateX(calc(clamp(46px, 12.2cqi, 54px) - clamp(26px, 6.8cqi, 30px)));
+  background: #ffffff;
+}
+
+.setting-switch--danger.is-fallback-switch:checked {
+  background: linear-gradient(180deg, #eb4b50 0%, #b82330 100%);
+  border-color: #fda4af;
+  box-shadow: 0 0 12px rgba(235, 75, 80, 0.42);
+}
+
+.setting-switch--calm.is-fallback-switch:checked {
+  background: linear-gradient(180deg, #4ec996 0%, #248a62 100%);
+  border-color: #9bf0cb;
+  box-shadow: 0 0 12px rgba(78, 201, 150, 0.36);
+}
+
+.settings-feedback {
+  flex: none;
+  margin: 1.6cqb 0 0;
+  min-block-size: 2.6cqb;
+  text-align: center;
+  font-size: clamp(11px, 2.8cqi, 13px);
+  font-weight: 600;
+  color: var(--gold-bright);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.settings-feedback.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-switch.is-fallback-switch,
+  .setting-switch.is-fallback-switch::before,
+  .settings-feedback {
+    transition: none;
+  }
+}

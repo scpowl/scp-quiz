@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 756 1344" width="756" height="1344" fill="none">
+  <defs>
+    <pattern id="pencil-hatch-sp" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#474a50" stroke-width="2" opacity="0.65"/>
+      <line x1="4" y1="0" x2="4" y2="8" stroke="#7c8087" stroke-width="1.1" opacity="0.5"/>
+    </pattern>
+    <g id="win-sketch-index-sp">
+      <line x1="-44" y1="0" x2="44" y2="0" stroke="#a8acb2" stroke-width="1.1" opacity="0.55"/>
+      <line x1="-44" y1="80" x2="44" y2="80" stroke="#a8acb2" stroke-width="1.1" opacity="0.55"/>
+      <path fill="url(#pencil-hatch-sp)" stroke="#2d3036" stroke-width="2.6" stroke-linejoin="round" d="
+        M -38 0 H -14 V 6 H -20 L -11 55 L -1 12 H -6 V 6 H 10 V 12 H 5 L 16 55 L 25 6 H 18 V 0 H 40 V 6 H 33 L 19 80 H 10 L 0 30 L -10 80 H -19 L -32 6 H -38 Z
+      "/>
+      <path fill="url(#pencil-hatch-sp)" stroke="#2d3036" stroke-width="2.6" stroke-linejoin="round" d="
+        M 0 94
+        C -8 108 -30 125 -30 142
+        C -30 153 -22 159 -13 159
+        C -7 159 -3 156 -2 151
+        C -3 160 -6 166 -13 170
+        H 13
+        C 6 166 3 160 2 151
+        C 3 156 7 159 13 159
+        C 22 159 30 153 30 142
+        C 30 125 8 108 0 94 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Subtle vertical center drafting axis & corner extensions (matching PLAY_to_WIN_11.jpeg!) -->
+  <line x1="378" y1="68" x2="378" y2="1276" stroke="#b6bac0" stroke-width="1.1" opacity="0.4"/>
+  <path d="M 134 108 H 684 M 652 72 V 1106 M 622 1236 H 68 M 102 1272 V 238" stroke="#a6aab0" stroke-width="1.3" opacity="0.55"/>
+
+  <!-- Main Graphite Pencil Frame -->
+  <path d="M 134 108 H 652 V 1106" stroke="#45484f" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 622 1236 H 102 V 238" stroke="#45484f" stroke-width="4" stroke-linecap="round"/>
+
+  <use href="#win-sketch-index-sp" transform="translate(76, 54)" />
+  <use href="#win-sketch-index-sp" transform="translate(680, 1290) rotate(180)" />
+</svg>

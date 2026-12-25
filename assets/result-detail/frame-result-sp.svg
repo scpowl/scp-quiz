@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1125 2000" width="1125" height="2000" fill="none">
+  <defs>
+    <g id="res-index-sp">
+      <path fill="#0b0d14" d="
+        M -44 0 H 5 C 27 0 41 12 41 31 C 41 46 31 57 16 61 L 39 108 H 49 V 118 H 16 L -5 66 H -16 V 108 H -4 V 118 H -44 V 108 H -32 V 10 H -44 Z
+        M -16 10 V 55 H 1 C 15 55 22 46 22 32 C 22 18 14 10 1 10 Z
+      "/>
+      <path fill="#0b0d14" d="
+        M 0 138
+        C -13 159 -46 184 -46 210
+        C -46 227 -33 236 -19 236
+        C -10 236 -5 231 -3 224
+        C -4 237 -9 246 -19 251
+        H 19
+        C 9 246 4 237 3 224
+        C 5 231 10 236 19 236
+        C 33 236 46 227 46 210
+        C 46 184 13 159 0 138 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Royal Navy Border (Mobile 9:16) -->
+  <path d="M 196 160 H 971 V 1630" stroke="#141f56" stroke-width="9.5" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M 929 1840 H 152 V 370" stroke="#141f56" stroke-width="9.5" stroke-linecap="square" stroke-linejoin="miter"/>
+
+  <use href="#res-index-sp" transform="translate(114, 86)" />
+  <use href="#res-index-sp" transform="translate(1011, 1914) rotate(180)" />
+</svg>

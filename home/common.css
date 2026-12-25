@@ -1,0 +1,1407 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — Home Screen Shared Styles (2.5D Layered + Liquid Glass)
+   Built with Modern Web Guidance patterns: container queries, scroll-driven
+   animations, scroll-snap, prefers-reduced-motion, accessible focus states.
+   ========================================================================== */
+
+:root {
+  --felt-center: #0c5738;
+  --felt-mid: #083d27;
+  --felt-edge: #031f13;
+  --gold-bright: #f2d88d;
+  --gold-main: #d8b86a;
+  --gold-deep: #9d7d38;
+  --gold-line: rgba(220, 194, 124, 0.56);
+  --navy-hud: #122933;
+  --navy-hud-deep: #0b1a22;
+  --navy-btn-top: #264066;
+  --navy-btn-mid: #162b4b;
+  --navy-btn-bot: #0c1a33;
+  --navy-ink: #0f1d31;
+  --cream-top: #f7f3e9;
+  --cream-bot: #ece5d5;
+  --obsidian-top: #1a1b20;
+  --obsidian-bot: #111216;
+  --locked-cream-top: #ddd8ce;
+  --locked-cream-bot: #ccc6ba;
+  --locked-btn-top: #566373;
+  --locked-btn-bot: #3f4a58;
+  --wood-top: #382315;
+  --wood-bot: #1c1009;
+  --font-sans: 'Inter', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(0, 0.36 14%, 1.04 42%, 0.99 68%, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #070b0d;
+  color: #f3ede0;
+  font-family: var(--font-sans);
+  min-block-size: 100dvh;
+  color-scheme: dark;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+}
+
+/* Visually hidden for polite screen-reader status regions */
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus ring (WCAG 1.4.11 >= 3:1 contrast against dark green/obsidian) */
+:where(button, a, [tabindex]):focus-visible {
+  outline: 2.5px solid #f5dd95;
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Simulation Shell & Demo Control Bar (External to Game Screen)
+   ========================================================================== */
+.sim-page {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(16, 74, 49, 0.28), transparent 55%),
+    #070a0c;
+}
+
+.demo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 18px;
+  background: rgba(10, 16, 20, 0.92);
+  border-block-end: 1px solid rgba(216, 184, 106, 0.25);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 100;
+  font-size: 12px;
+}
+
+.demo-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.demo-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(216, 184, 106, 0.16);
+  border: 1px solid rgba(216, 184, 106, 0.45);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.demo-label {
+  color: rgba(243, 237, 224, 0.68);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.demo-btn,
+.demo-link {
+  appearance: none;
+  border: 1px solid rgba(216, 184, 106, 0.34);
+  background: rgba(19, 34, 42, 0.85);
+  color: #ece6d8;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, scale 120ms ease;
+}
+
+.demo-btn:hover,
+.demo-link:hover {
+  background: rgba(30, 56, 68, 0.95);
+  border-color: rgba(242, 216, 141, 0.72);
+}
+
+.demo-btn:active,
+.demo-link:active {
+  scale: 0.96;
+}
+
+.demo-btn[aria-pressed="true"],
+.demo-btn.is-active {
+  background: linear-gradient(180deg, #e5c678 0%, #bd9642 100%);
+  color: #0e1924;
+  border-color: #f6e1a2;
+  box-shadow: 0 0 12px rgba(229, 198, 120, 0.3);
+}
+
+.demo-stage-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.demo-stage-pill {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.demo-stage-pill.is-locked {
+  background: rgba(216, 184, 106, 0.2);
+  border-color: rgba(216, 184, 106, 0.55);
+  color: var(--gold-bright);
+}
+
+.demo-stage-pill:not(.is-locked) {
+  color: #8ce5c3;
+}
+
+/* ==========================================================================
+   Game Screen Canvas Stage (Emerald Casino Felt + Gold Inlay + 2.5D FX)
+   ========================================================================== */
+.game-viewport {
+  position: relative;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background-color: var(--felt-mid);
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+
+/* Layer 0: Extracted Emerald Casino Baize Felt Texture + Radial Spotlight */
+.felt-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 44%, rgba(28, 124, 79, 0.42) 0%, rgba(10, 66, 42, 0.22) 48%, rgba(2, 18, 11, 0.72) 100%),
+    url('./assets/felt-tile.webp');
+  background-size: 100% 100%, 340px 340px;
+  background-repeat: no-repeat, repeat;
+  background-blend-mode: normal;
+}
+
+/* Subtle overhead casino table soft vignette & warm center sheen */
+.felt-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(235, 212, 148, 0.08) 0%, transparent 45%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, transparent 52%, rgba(1, 12, 7, 0.62) 100%);
+}
+
+/* Layer 1: Gold Casino Table Inlay Lines (Vector SVG) */
+.table-inlay-svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+/* Layer 2: 2.5D Atmospheric Canvas (Golden Dust Motes & Light Caustics) */
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 2;
+  pointer-events: none;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100%;
+}
+
+/* ==========================================================================
+   Top HUD Bar: Hamburger Menu Button (Top-Right)
+   ========================================================================== */
+.hud-top {
+  position: relative;
+  z-index: 10;
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.hud-pill-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #16303c 0%, #0d1f29 100%);
+  border: 2px solid var(--gold-main);
+  color: var(--gold-bright);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.42),
+    inset 0 1px 1px rgba(255, 240, 195, 0.28),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.55);
+  cursor: default;
+  pointer-events: none; /* Disabled per user request while keeping 100% visual fidelity */
+}
+
+.rank-badge {
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #e9d193;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.rank-badge svg {
+  fill: var(--gold-bright);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+
+.progress-track {
+  justify-self: center;
+  position: relative;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #07131a 0%, #0d1e26 100%);
+  border: 2px solid var(--gold-main);
+  padding: 2.5px;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    inset 0 2px 5px rgba(0, 0, 0, 0.78);
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 2.5px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.progress-seg {
+  position: relative;
+  border-radius: 2px;
+  background: rgba(6, 15, 20, 0.65);
+  overflow: hidden;
+}
+
+.progress-seg:first-child {
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+}
+
+.progress-seg:last-child {
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+}
+
+.progress-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: linear-gradient(180deg, #f5df9c 0%, #deb964 52%, #b98f3b 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 252, 232, 0.65);
+}
+
+.progress-seg:nth-child(2) .progress-fill {
+  background: linear-gradient(180deg, #eccd7e 0%, #d1a952 55%, #b18836 100%);
+}
+
+.progress-seg:last-child .progress-fill {
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+  background: linear-gradient(180deg, #e5c372 0%, #c89f48 55%, #a77e2e 100%);
+}
+
+.menu-btn {
+  border-radius: 50%;
+  padding: 0;
+}
+
+.menu-btn svg {
+  stroke: var(--gold-main);
+}
+
+/* ==========================================================================
+   Main Stage Center Area (Cards + Indicators + Lounge)
+   ========================================================================== */
+.home-main {
+  position: relative;
+  z-index: 6;
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 0;
+}
+
+/* ==========================================================================
+   2.5D Stage Card Component (Faithful to Stages 1-4 Cream & Stage 5 Black/Gold)
+   ========================================================================== */
+.stage-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --px: 0px;
+  --py: 0px;
+  --glare-x: 78%;
+  --glare-y: 12%;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--card-radius, 16px);
+  overflow: hidden;
+  background: var(--cream-top);
+  box-shadow:
+    0 22px 44px rgba(0, 0, 0, 0.52),
+    0 6px 16px rgba(0, 0, 0, 0.38),
+    0 0 0 1px rgba(255, 248, 230, 0.16);
+  view-transition-scope: all;
+  will-change: transform;
+  isolation: isolate;
+}
+
+/* Front & Back (Info) Faces — Instant Switch (No Fade) */
+.card-face--front {
+  inline-size: 100%;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-card.is-info-open .card-face--front {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Top Artwork Header (2.5D Multi-Plane Stack — GPU composited 2D Z-layers for instant first paint) */
+.card-art {
+  position: relative;
+  flex: 0 0 55%;
+  overflow: hidden;
+  background: linear-gradient(150deg, #0b1828 0%, #0f2033 58%, #1d272e 100%);
+}
+
+/* Plane 1 (Back): Art Deco Gold Archway SVG */
+.card-art-deco {
+  position: absolute;
+  inset: -4%;
+  z-index: 1;
+  inline-size: 108%;
+  block-size: 108%;
+  pointer-events: none;
+  transform: translate3d(calc(var(--px) * -0.45), calc(var(--py) * -0.45), 0);
+  transition: transform 240ms var(--ease-out-expo);
+}
+
+.card-art-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 76% at 88% 6%, rgba(220, 192, 128, 0.48) 0%, rgba(168, 140, 86, 0.19) 38%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 15% 88%, rgba(5, 13, 24, 0.55) 0%, transparent 70%);
+}
+
+/* Plane 2 (Hero Mid-Plane): Extracted Transparent Playing Cards WebP Sprite */
+.card-art-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 18px rgba(3, 10, 20, 0.62));
+  transform: translate3d(calc(var(--px) * 0.9), calc(var(--py) * 0.65), 0) scale(1.015);
+  transition:
+    transform 240ms var(--ease-out-expo),
+    filter 280ms ease;
+}
+
+/* Plane 3 (Specular Glare Sheen) */
+.card-art-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--glare-x) var(--glare-y),
+    rgba(255, 244, 210, 0.24) 0%,
+    rgba(255, 240, 195, 0.06) 35%,
+    transparent 65%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 260ms ease;
+}
+
+/* Subtle inner vignette on card art bottom seam */
+.card-art::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 10px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.18));
+  pointer-events: none;
+}
+
+/* Lower Panel (Cream Ivory Parchment for Stages 1-4) */
+.card-body {
+  position: relative;
+  flex: 1 1 45%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--card-pad-top, 14px) var(--card-pad-x, 18px) var(--card-pad-bot, 18px);
+  background:
+    linear-gradient(180deg, rgba(247, 243, 233, 0.92) 0%, rgba(238, 232, 217, 0.96) 100%),
+    url('./assets/card-paper.webp');
+  background-size: 100% 100%, cover;
+  color: var(--navy-ink);
+  transition: background 280ms ease, filter 280ms ease;
+}
+
+.card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--card-meta-gap, 7px);
+}
+
+.stage-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--pill-pad-y, 3px) var(--pill-pad-x, 12px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e7c97e 0%, #d4b160 100%);
+  color: #1d2633;
+  font-size: var(--pill-fs, 11px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.5);
+  transition: background 260ms ease, color 260ms ease, border-color 260ms ease;
+}
+
+.stage-title {
+  margin: 0;
+  font-size: var(--title-fs, 20px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--navy-ink);
+  white-space: nowrap;
+  transition: color 260ms ease;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--action-gap, 10px);
+  margin-block-start: auto;
+}
+
+.btn-play {
+  appearance: none;
+  flex: 1 1 auto;
+  block-size: var(--btn-h, 42px);
+  border-radius: var(--btn-radius, 10px);
+  border: none;
+  background: #172d4d;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: var(--btn-fs, 15px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 3px 4px 8px rgba(9, 20, 42, 0.24);
+  cursor: default;
+  pointer-events: none; /* Disabled per user spec while keeping exact visual look */
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
+}
+
+body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled) {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):hover {
+    filter: brightness(1.16);
+    box-shadow: 0 6px 16px rgba(9, 20, 42, 0.38);
+    transform: translateY(-1px);
+  }
+}
+body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):active {
+  transform: scale(0.965);
+}
+body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):focus-visible {
+  outline: 3px solid #f2d88d;
+  outline-offset: 2px;
+}
+
+.btn-help {
+  appearance: none;
+  flex: 0 0 auto;
+  inline-size: var(--btn-h, 42px);
+  block-size: var(--btn-h, 42px);
+  border-radius: 50%;
+  border: none;
+  background: #172d4d;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: var(--help-fs, 18px);
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 3px 4px 8px rgba(9, 20, 42, 0.24);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    scale 120ms ease;
+}
+
+.btn-help:hover {
+  background: #203c66;
+  box-shadow: 4px 5px 10px rgba(9, 20, 42, 0.3);
+}
+
+.btn-help:active {
+  scale: 0.93;
+}
+
+.btn-info-close svg {
+  inline-size: 58%;
+  block-size: 58%;
+}
+
+/* ==========================================================================
+   STAGE 5 LUXURY OBSIDIAN BLACK & GOLD EDITION (Faithful to Stage5.jpeg!)
+   ========================================================================== */
+.stage-card.is-vip {
+  background: var(--obsidian-bot);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(216, 184, 106, 0.35);
+}
+
+.stage-card.is-vip .card-body {
+  background: linear-gradient(180deg, #1b1c20 0%, #131418 100%);
+  color: #f4efe3;
+}
+
+/* Crisp gold inset border framing the lower panel of Stage 5 */
+.stage-card.is-vip .card-body::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--vip-inset, 6px) var(--vip-inset, 6px) var(--vip-inset, 6px);
+  border: 1.5px solid rgba(218, 184, 104, 0.82);
+  border-block-start: 1.5px solid rgba(218, 184, 104, 0.85);
+  border-end-start-radius: calc(var(--card-radius, 16px) - 5px);
+  border-end-end-radius: calc(var(--card-radius, 16px) - 5px);
+  pointer-events: none;
+}
+
+.stage-card.is-vip .stage-pill {
+  background: rgba(18, 20, 26, 0.85);
+  border: 1.4px solid var(--gold-main);
+  color: var(--gold-bright);
+  box-shadow: none;
+}
+
+.stage-card.is-vip .stage-title {
+  color: #f6f2e9;
+}
+
+.stage-card.is-vip .btn-play {
+  background: #232b3c;
+  border: none;
+  color: #f8f5ec;
+  box-shadow: 3px 4px 8px rgba(0, 0, 0, 0.32);
+}
+
+.stage-card.is-vip .btn-help {
+  background: #232b3c;
+  border: none;
+  color: var(--gold-bright);
+  box-shadow: 3px 4px 8px rgba(0, 0, 0, 0.32);
+}
+
+.stage-card.is-vip .btn-help:hover {
+  background: #2d374c;
+  box-shadow: 4px 5px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* ==========================================================================
+   LOCKED STAGE EFFECT + LIQUID GLASS LOCK MEDALLION
+   Faithful to PC版ホーム画面_ステージ未解放.jpeg & スマホ版ホーム画面_ステージ未解放.jpeg
+   ========================================================================== */
+.lock-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(6, 14, 22, 0.12) 0%,
+    rgba(4, 10, 18, 0.42) 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms var(--ease-out-expo);
+}
+
+.stage-card.is-locked .lock-overlay {
+  opacity: 1;
+}
+
+/* Dim & desaturate underlying card art when locked (exact match to reference) */
+.stage-card.is-locked .card-art-cards {
+  filter: brightness(0.68) saturate(0.72) contrast(0.95) drop-shadow(0 10px 14px rgba(2, 8, 16, 0.6));
+}
+
+.stage-card.is-locked .card-art-spotlight {
+  opacity: 0.45;
+}
+
+/* Muted cool-cream body & matte slate-grey disabled buttons when locked */
+.stage-card.is-locked:not(.is-vip) .card-body {
+  background:
+    linear-gradient(180deg, rgba(220, 215, 205, 0.94) 0%, rgba(204, 198, 186, 0.97) 100%),
+    url('./assets/card-paper.webp');
+  background-size: 100% 100%, cover;
+}
+
+.stage-card.is-locked:not(.is-vip) .stage-pill {
+  background: linear-gradient(180deg, #c8b37f 0%, #b49d68 100%);
+  color: #2f3844;
+}
+
+.stage-card.is-locked:not(.is-vip) .stage-title {
+  color: #3c4755;
+}
+
+.stage-card.is-locked .btn-play {
+  background: #4b5767;
+  border: none;
+  color: #d7dde6;
+  box-shadow: 3px 4px 8px rgba(10, 18, 28, 0.2);
+}
+
+.stage-card.is-locked .btn-help {
+  background: #4b5767;
+  border: none;
+  color: #d7dde6;
+  box-shadow: 3px 4px 8px rgba(10, 18, 28, 0.2);
+}
+
+.stage-card.is-locked .btn-help:hover {
+  background: #586678;
+}
+
+.stage-card.is-vip.is-locked .card-body {
+  background: linear-gradient(180deg, #25272d 0%, #1b1d22 100%);
+}
+
+.stage-card.is-vip.is-locked .stage-title {
+  color: #9ba4b2;
+}
+
+.stage-card.is-vip.is-locked .stage-pill {
+  border-color: rgba(196, 174, 118, 0.52);
+  color: rgba(220, 198, 138, 0.72);
+}
+
+/* LIQUID GLASS LOCK MEDALLION (Translucent Crystal Glass + Shadow-Only Boundary, No Yellow Rim) */
+.liquid-glass-lock {
+  position: relative;
+  inline-size: var(--lock-size, 84px);
+  block-size: var(--lock-size, 84px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  /* Crystal-clear translucent liquid glass so underlying playing cards gently show through */
+  background: radial-gradient(
+    circle at 30% 22%,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(240, 248, 255, 0.08) 40%,
+    rgba(14, 24, 36, 0.14) 76%,
+    rgba(6, 14, 24, 0.26) 100%
+  );
+  backdrop-filter: blur(4px) saturate(145%) brightness(1.06);
+  -webkit-backdrop-filter: blur(4px) saturate(145%) brightness(1.06);
+  /* Boundary defined by a subtle bottom-right directional shadow (no yellow border) */
+  border: none;
+  box-shadow:
+    4px 6px 12px rgba(0, 0, 0, 0.28),
+    2px 3px 5px rgba(0, 0, 0, 0.16),
+    inset 0 1.5px 3.5px rgba(255, 255, 255, 0.48),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.22);
+  transform: scale(0.84);
+  transition: transform 340ms var(--ease-out-expo);
+  overflow: hidden;
+}
+
+.stage-card.is-locked .liquid-glass-lock {
+  transform: scale(1);
+}
+
+/* Liquid Glass subtle curved top dome reflection (keeps center clear) */
+.liquid-glass-lock::before {
+  content: "";
+  position: absolute;
+  inset: 2px 6px auto 6px;
+  block-size: 40%;
+  border-radius: 50% 50% 44% 44% / 70% 70% 30% 30%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(235, 248, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* Colorless optical glass caustic rim shimmer (no yellow tint) */
+.liquid-glass-lock::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 215deg,
+    rgba(255, 255, 255, 0.46) 0deg,
+    rgba(210, 238, 255, 0.22) 55deg,
+    rgba(255, 255, 255, 0.04) 140deg,
+    rgba(0, 0, 0, 0.16) 205deg,
+    rgba(215, 240, 255, 0.26) 275deg,
+    rgba(255, 255, 255, 0.46) 360deg
+  );
+  mask: radial-gradient(circle, transparent 66%, #000 72%, #000 100%);
+  -webkit-mask: radial-gradient(circle, transparent 66%, #000 72%, #000 100%);
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* Liquid refraction lens layer (subtle optical edge distortion) */
+.liquid-glass-lens {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 72% 78%, rgba(215, 240, 255, 0.16), transparent 52%);
+  filter: url(#liquid-glass-refract);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Sculpted Metallic Gold Padlock Icon inside Clear Liquid Glass */
+.liquid-glass-padlock {
+  position: relative;
+  z-index: 2;
+  inline-size: 52%;
+  block-size: 52%;
+  filter: drop-shadow(1.5px 2.5px 4px rgba(0, 0, 0, 0.45));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-card.is-locked .liquid-glass-lock::after {
+    animation: liquid-rim-drift 9s linear infinite;
+  }
+}
+
+@keyframes liquid-rim-drift {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fx-paused .liquid-glass-lock::after {
+  animation-play-state: paused !important;
+}
+
+/* ==========================================================================
+   Stage Indicator Row (Emerald Gems, Active Gold Gem, Mini Gold Padlocks)
+   ========================================================================== */
+.stage-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ind-gap, 11px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stage-ind-item {
+  display: grid;
+  place-items: center;
+  inline-size: var(--ind-slot, 18px);
+  block-size: var(--ind-slot, 18px);
+}
+
+.ind-gem {
+  inline-size: var(--ind-dot, 10px);
+  block-size: var(--ind-dot, 10px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #68c4b4 0%, #2b7b6c 55%, #123e36 100%);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(215, 255, 246, 0.55);
+  transition: transform 240ms var(--ease-out-expo), background 240ms ease, box-shadow 240ms ease;
+}
+
+.stage-ind-item.is-active .ind-gem {
+  transform: scale(1.28);
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e5b747 52%, #986d1c 100%);
+  box-shadow:
+    0 0 10px rgba(235, 192, 84, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.ind-lock {
+  inline-size: var(--ind-lock-w, 13px);
+  block-size: var(--ind-lock-h, 15px);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  transition: transform 240ms var(--ease-out-expo), filter 240ms ease;
+}
+
+.stage-ind-item.is-active .ind-lock {
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 6px rgba(242, 214, 132, 0.7)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+
+/* ==========================================================================
+   LOUNGE ラウンジ Button (Disabled per spec, 100% visual fidelity)
+   ========================================================================== */
+.lounge-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lounge-gap, 9px);
+  padding: var(--lounge-py, 9px) var(--lounge-px, 22px);
+  border-radius: 999px;
+  border: 1.8px solid var(--gold-main);
+  background: linear-gradient(180deg, #17343e 0%, #0d232b 100%);
+  color: #edd596;
+  font-family: var(--font-sans);
+  font-size: var(--lounge-fs, 14px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 240, 192, 0.22);
+  cursor: default;
+  pointer-events: none; /* Disabled per user request */
+}
+
+.lounge-btn svg {
+  flex: none;
+}
+
+/* ==========================================================================
+   Bottom Walnut Wood Rail Navigation Bar (HOME / チュートリアル)
+   ========================================================================== */
+.bottom-wood-nav {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background:
+    linear-gradient(180deg, rgba(44, 27, 16, 0.56) 0%, rgba(22, 12, 7, 0.72) 100%),
+    url('./assets/wood-rail.webp');
+  background-size: 100% 100%, auto 100%;
+  background-repeat: no-repeat, repeat-x;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* Metallic Brass/Gold Rail Trim across top of wood bar */
+.bottom-wood-nav::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 3px;
+  background: linear-gradient(
+    90deg,
+    #8c6f33 0%,
+    #e5c97e 22%,
+    #f6e3a8 50%,
+    #d7b563 78%,
+    #886a2f 100%
+  );
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+/* Center dark wood seam between HOME and チュートリアル */
+.bottom-wood-nav::after {
+  content: "";
+  position: absolute;
+  inset-block: 3px 0;
+  inset-inline-start: 50%;
+  inline-size: 1.5px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0.35));
+  box-shadow: 1px 0 0 rgba(255, 224, 170, 0.08);
+  pointer-events: none;
+}
+
+.nav-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: var(--nav-py, 9px) 8px;
+  font-family: var(--font-sans);
+  cursor: default;
+  pointer-events: none; /* Disabled unless explicitly interactive */
+}
+
+.nav-tab[data-tutorial-open] {
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.nav-tab[data-tutorial-open]:hover {
+  color: #f6e09f;
+  background: rgba(235, 200, 114, 0.08);
+}
+
+.nav-tab[data-tutorial-open]:active {
+  transform: scale(0.96);
+}
+
+.nav-tab[data-tutorial-open]:focus-visible {
+  outline: 2.5px solid #f6e09f;
+  outline-offset: -3px;
+}
+
+.nav-tab.is-active {
+  color: #e8cc84;
+}
+
+.nav-tab:not(.is-active) {
+  color: #b49c66;
+}
+
+.nav-tab svg {
+  fill: currentColor;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+}
+
+.nav-tab-label {
+  font-size: var(--nav-fs, 11px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+/* ==========================================================================
+   STAGE DESCRIPTION BACK FACE (Toggled via '?' / '×' buttons)
+   Faithful to uploaded stage info mockup (Scalloped Gold Suit Frame + Gauge
+   + 3-Column Metrics + Unlock Pill + PLAY/Close)
+   ========================================================================== */
+.card-face--info {
+  --info-card-bg: #f3ede0;
+  --info-lock-hole: #f3e6cc;
+
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  inline-size: 100%;
+  block-size: 100%;
+  container: card-info / size;
+  background:
+    linear-gradient(180deg, rgba(248, 244, 234, 0.94) 0%, rgba(238, 232, 218, 0.97) 100%),
+    url('./assets/card-paper.webp');
+  background-size: 100% 100%, cover;
+  color: #13223b;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-card.is-info-open .card-face--info {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Ornate Gold Scalloped Border + 4 Corner Suits */
+.info-frame-svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  color: #d4b05c;
+  pointer-events: none;
+}
+
+.info-suit {
+  position: absolute;
+  font-size: 4.5cqi;
+  line-height: 1;
+  color: #d6b15c;
+  pointer-events: none;
+  user-select: none;
+}
+.info-suit--tl { inset-block-start: 2.2cqb; inset-inline-start: 3.6cqi; }
+.info-suit--tr { inset-block-start: 2.2cqb; inset-inline-end: 3.6cqi; }
+.info-suit--bl { inset-block-end: 2.2cqb; inset-inline-start: 3.6cqi; }
+.info-suit--br { inset-block-end: 2.2cqb; inset-inline-end: 3.6cqi; }
+
+.card-info-content {
+  position: relative;
+  z-index: 2;
+  inline-size: 100%;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9.5cqb 7.8cqi 6.6cqb;
+  text-align: center;
+}
+
+.info-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.1cqb;
+}
+
+.card-face--info .stage-pill {
+  padding: 0.7cqb 4.4cqi;
+  font-size: 4.1cqi;
+}
+
+.info-title {
+  margin: 0;
+  font-size: 6.8cqi;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #13223b;
+  white-space: nowrap;
+}
+
+/* Difficulty Label + 5-Segment Pill Gauge */
+.info-difficulty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6cqb;
+  margin-block-start: 4.0cqb;
+  inline-size: 100%;
+}
+
+.info-diff-label {
+  font-size: 4.4cqi;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #16243a;
+}
+
+.info-gauge-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.0cqi;
+}
+
+.info-gauge-bars {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqi;
+}
+
+.info-gauge-seg {
+  inline-size: 10.0cqi;
+  block-size: 2.4cqb;
+  border-radius: 0.9cqi;
+  border: 1.4px solid #d6bc8a;
+  background: rgba(255, 252, 245, 0.55);
+}
+
+.info-gauge-seg.is-filled {
+  border-color: #c88e33;
+  background: linear-gradient(180deg, #e2ab4a 0%, #ce9233 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.45);
+}
+
+.info-gauge-text {
+  font-size: 4.0cqi;
+  font-weight: 800;
+  color: #1b2a42;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 3-Column Metrics Row (Questions, Time, Hearts) */
+.info-metrics {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 2cqi;
+  margin-block-start: 5.2cqb;
+  color: #13223b;
+}
+
+.info-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.8cqb;
+}
+
+.info-metric-icon {
+  inline-size: 15.2cqi;
+  block-size: 15.2cqi;
+  color: #13223b;
+}
+
+.info-metric-val {
+  font-size: 5.5cqi;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #13223b;
+  white-space: nowrap;
+}
+
+.info-hearts-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.0cqi;
+  min-block-size: 6.0cqi;
+}
+
+.info-mini-heart {
+  inline-size: 5.0cqi;
+  block-size: 5.0cqi;
+  color: #13223b;
+}
+
+/* Concise Stage Rule Line */
+.info-summary {
+  margin: 4.2cqb 0 0;
+  font-size: 3.75cqi;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #36455c;
+  letter-spacing: -0.01em;
+}
+
+/* Unlock Condition Pill (Shown ONLY when the stage is locked, placed at the former reward slot) */
+.info-unlock-pill {
+  margin-block-start: 3.2cqb;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8cqi;
+  padding: 1.4cqb 4.4cqi;
+  border-radius: 999px;
+  background: #f3e6cc;
+  border: 1.4px solid #dfc48f;
+  color: #5d4521;
+  font-size: 3.9cqi;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.7);
+}
+
+.stage-card.is-locked .info-unlock-pill {
+  display: inline-flex;
+}
+
+.info-reward-icon {
+  inline-size: 3.8cqi;
+  block-size: 4.2cqi;
+  flex: none;
+  color: #6b4f26;
+}
+
+/* Bottom Actions inside Info Face (sized in card-info container units to match front PLAY/? height) */
+.info-actions {
+  --btn-h: 9.2cqb;
+  --btn-radius: 2.6cqi;
+  --btn-fs: 5.4cqi;
+  --help-fs: 6.2cqi;
+  --action-gap: 3.6cqi;
+
+  inline-size: 100%;
+  margin-block-start: auto;
+  padding-block-start: 2.6cqb;
+}
+
+/* VIP Black & Gold Stage 5 Info Face Styling */
+.stage-card.is-vip .card-face--info {
+  --info-card-bg: #16171d;
+  --info-lock-hole: #1b1c22;
+
+  background: linear-gradient(180deg, #1b1c22 0%, #111216 100%);
+  color: #f4efe3;
+}
+
+.stage-card.is-vip .info-frame-svg,
+.stage-card.is-vip .info-suit {
+  color: #d8b562;
+}
+
+.stage-card.is-vip .info-title {
+  color: #f6f2e9;
+}
+
+.stage-card.is-vip .info-diff-label,
+.stage-card.is-vip .info-gauge-text {
+  color: #edd086;
+}
+
+.stage-card.is-vip .info-gauge-seg {
+  border-color: rgba(216, 181, 98, 0.45);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.stage-card.is-vip .info-gauge-seg.is-filled {
+  border-color: #f2d88d;
+  background: linear-gradient(180deg, #f0d283 0%, #c89a3e 100%);
+}
+
+.stage-card.is-vip .info-metric-icon,
+.stage-card.is-vip .info-metric-val,
+.stage-card.is-vip .info-mini-heart {
+  color: #f3ece0;
+}
+
+.stage-card.is-vip .info-summary {
+  color: rgba(242, 236, 224, 0.78);
+}
+
+.stage-card.is-vip .info-unlock-pill {
+  background: rgba(216, 184, 106, 0.14);
+  border-color: rgba(226, 194, 114, 0.65);
+  color: #f4da90;
+  box-shadow: none;
+}
+
+.stage-card.is-vip .info-reward-icon {
+  color: #f4da90;
+}
+
+/* Locked Stage Info Face: keep close button crisp flat navy while PLAY remains muted locked grey */
+.stage-card.is-locked .card-face--info .btn-help {
+  background: #172d4d;
+  border: none;
+  color: #ffffff;
+  box-shadow: 3px 4px 8px rgba(9, 20, 42, 0.24);
+}
+
+.stage-card.is-locked .card-face--info .btn-help:hover {
+  background: #203c66;
+}
+
+.stage-card.is-vip.is-locked .card-face--info .btn-help {
+  background: #232b3c;
+  border: none;
+  color: var(--gold-bright);
+  box-shadow: 3px 4px 8px rgba(0, 0, 0, 0.32);
+}
+
+.stage-card.is-vip.is-locked .card-face--info .btn-help:hover {
+  background: #2d374c;
+}
+
+/* Hidden Stage 5 slot before first Stage 4 clear */
+.pc-card-slot[hidden],
+.sp-slide[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Reduced Motion Safety
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .stage-card,
+  .card-art-deco,
+  .card-art-cards,
+  .card-art-glare,
+  .liquid-glass-lock {
+    transition: none !important;
+    animation: none !important;
+  }
+}

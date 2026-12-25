@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1125" width="2000" height="1125" fill="none">
+  <defs>
+    <pattern id="pencil-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#474a50" stroke-width="2.4" opacity="0.65"/>
+      <line x1="5" y1="0" x2="5" y2="10" stroke="#7c8087" stroke-width="1.3" opacity="0.5"/>
+    </pattern>
+    <g id="win-sketch-index">
+      <!-- Faint horizontal drafting guide rules -->
+      <line x1="-54" y1="0" x2="54" y2="0" stroke="#a8acb2" stroke-width="1.3" opacity="0.55"/>
+      <line x1="-54" y1="92" x2="54" y2="92" stroke="#a8acb2" stroke-width="1.3" opacity="0.55"/>
+      <!-- Pencil-hatched Serif W -->
+      <path fill="url(#pencil-hatch)" stroke="#2d3036" stroke-width="3.2" stroke-linejoin="round" d="
+        M -44 0 H -16 V 7 H -23 L -13 64 L -1 14 H -7 V 7 H 12 V 14 H 6 L 19 64 L 29 7 H 21 V 0 H 46 V 7 H 38 L 22 92 H 12 L 0 34 L -12 92 H -22 L -37 7 H -44 Z
+      "/>
+      <!-- Pencil-hatched Spade -->
+      <path fill="url(#pencil-hatch)" stroke="#2d3036" stroke-width="3.2" stroke-linejoin="round" d="
+        M 0 108
+        C -10 124 -36 144 -36 164
+        C -36 177 -26 184 -15 184
+        C -8 184 -4 180 -2 175
+        C -3 185 -7 192 -15 196
+        H 15
+        C 7 192 3 185 2 175
+        C 4 180 8 184 15 184
+        C 26 184 36 177 36 164
+        C 36 144 10 124 0 108 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Faint Drafting Extension Guides -->
+  <path d="M 164 60 H 1978 M 1938 22 V 846 M 1836 1065 H 24 M 62 1102 V 279" stroke="#a6aab0" stroke-width="1.5" opacity="0.52"/>
+
+  <!-- Main Graphite Pencil Inner Frame -->
+  <path d="M 164 60 H 1938 V 846" stroke="#45484f" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="miter"/>
+  <path d="M 1836 1065 H 62 V 279" stroke="#45484f" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="miter"/>
+
+  <!-- Subtle Second Pencil Pass for Hand-Drawn Feel -->
+  <path d="M 164 62.2 H 1936 V 846" stroke="#767a82" stroke-width="1.4" opacity="0.45"/>
+  <path d="M 1836 1062.8 H 64 V 279" stroke="#767a82" stroke-width="1.4" opacity="0.45"/>
+
+  <use href="#win-sketch-index" transform="translate(90, 56)" />
+  <use href="#win-sketch-index" transform="translate(1910, 1069) rotate(180)" />
+</svg>

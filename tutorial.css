@@ -1,0 +1,594 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — FLAT VECTOR INTERACTIVE TUTORIAL UI (PC 16:9 & MOBILE 9:16)
+   - Flat, gradient-free vector styling with crisp casino-card geometry
+   - SVG <mask> spotlight cutout darkens entire screen except highlighted UI
+   - Underlying live screens are strictly inert / non-interactive during demo
+   - All tutorial copy (headings & body) is selectable and copyable
+   - Native <dialog> confirmation popup ("チュートリアルを見ますか？" YES / NO)
+   ========================================================================== */
+
+.tutorial-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 52;
+  display: none;
+  pointer-events: auto;
+  overflow: hidden;
+  container: tut-stage / size;
+}
+
+.tutorial-overlay.is-active {
+  display: block;
+}
+
+/* Full-viewport SVG Spotlight Scrim (white = darkened, black cutout = illuminated target) */
+.tut-scrim-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+}
+
+.tut-scrim-fill {
+  fill: rgba(3, 12, 8, 0.78);
+}
+
+.tutorial-overlay.is-no-spot .tut-scrim-fill {
+  fill: rgba(3, 12, 8, 0.64);
+}
+
+/* Crisp Flat Vector Spotlight Frame (No blurred glow, pure crisp double-line border) */
+.tut-spotlight-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: 12px;
+  border: 2.5px solid #e6c66d;
+  outline: 2px solid #082016;
+  outline-offset: -4.5px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  transition:
+    left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 180ms ease,
+    opacity 120ms ease;
+}
+
+.tut-spotlight-ring.is-visible {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   FLAT VECTOR TUTORIAL GUIDE CARD (Copyable Copy, Zero Gradients)
+   ========================================================================== */
+.tut-card {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background-color: #071e15;
+  border: 2px solid #d9ba6c;
+  box-shadow: 0 6px 0 #020c08;
+  color: #f4efe4;
+  font-family: 'Noto Sans JP', 'Inter', sans-serif;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+  transition:
+    left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Crisp Vector Corner Framing SVG inside card */
+.tut-card-frame {
+  position: absolute;
+  inset: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+  pointer-events: none;
+  color: rgba(217, 186, 108, 0.34);
+}
+
+.tutorial-overlay[data-device="pc"] .tut-card {
+  width: min(560px, 46cqw);
+  padding: clamp(16px, 2.4cqh, 22px) clamp(18px, 2.2cqw, 26px);
+  gap: clamp(10px, 1.4cqh, 14px);
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-card {
+  width: min(92cqw, 410px);
+  padding: clamp(14px, 2.0cqh, 19px) clamp(14px, 4.2cqw, 20px);
+  gap: clamp(9px, 1.3cqh, 13px);
+  border-radius: 10px;
+}
+
+/* Placement Presets */
+.tut-card[data-pos="center"] {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.tut-card[data-pos="bottom"] {
+  left: 50%;
+  top: calc(100% - 1.8cqh);
+  transform: translate(-50%, -100%);
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-card[data-pos="bottom"] {
+  top: calc(100% - 2.2cqh);
+}
+
+.tut-card[data-pos="top"] {
+  left: 50%;
+  top: 3.6cqh;
+  transform: translate(-50%, 0);
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-card[data-pos="top"] {
+  top: 3.0cqh;
+}
+
+.tut-card[data-pos="left"] {
+  left: 3.2cqw;
+  top: 50%;
+  transform: translate(0, -50%);
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-card[data-pos="left"] {
+  left: 50%;
+  top: calc(100% - 2.4cqh);
+  transform: translate(-50%, -100%);
+}
+
+.tut-card[data-pos="right"] {
+  left: calc(100% - 3.2cqw);
+  top: 50%;
+  transform: translate(-100%, -50%);
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-card[data-pos="right"] {
+  left: 50%;
+  top: calc(100% - 2.4cqh);
+  transform: translate(-50%, -100%);
+}
+
+/* Card Header */
+.tut-card-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tut-head-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tut-step-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background-color: #103224;
+  border: 1.5px solid #d9ba6c;
+  color: #f4df9f;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-size: clamp(10.5px, 0.96cqw, 12px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-step-badge {
+  font-size: clamp(10px, 2.7cqw, 11.5px);
+}
+
+.tut-demo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: #1b2d17;
+  border: 1.5px solid #c9a84c;
+  color: #f2d57c;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-size: clamp(10px, 0.9cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-demo-tag {
+  padding: 2.5px 7px;
+  font-size: clamp(9.5px, 2.5cqw, 11px);
+}
+
+.tut-demo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #f2c43d;
+  flex: none;
+}
+
+.tut-skip-btn {
+  flex: none;
+  white-space: nowrap;
+  appearance: none;
+  border: 1.5px solid #7f9a8c;
+  background-color: #0d2b1f;
+  color: #e6eee9;
+  border-radius: 4px;
+  padding: 4px 11px;
+  font-family: inherit;
+  font-size: clamp(10.5px, 0.96cqw, 12px);
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-skip-btn {
+  font-size: clamp(10.5px, 2.75cqw, 12px);
+}
+
+.tut-skip-btn:hover {
+  background-color: #16402f;
+  border-color: #d9ba6c;
+  color: #ffffff;
+}
+
+.tut-skip-btn:focus-visible,
+.tut-btn:focus-visible,
+.tut-confirm-btn:focus-visible {
+  outline: 2.5px solid #f7df99;
+  outline-offset: 2px;
+}
+
+/* Selectable & Copyable Title & Body Copy */
+.tut-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: #f6df98;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.32;
+  font-size: clamp(16px, 1.6cqw, 22px);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-title {
+  font-size: clamp(15px, 4.3cqw, 19.5px);
+}
+
+.tut-body {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: #eef3ef;
+  font-weight: 500;
+  line-height: 1.65;
+  font-size: clamp(12.5px, 1.12cqw, 15px);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-body {
+  font-size: clamp(12px, 3.3cqw, 14.2px);
+  line-height: 1.58;
+}
+
+.tut-title::selection,
+.tut-body::selection,
+.tut-confirm-title::selection,
+.tut-confirm-desc::selection {
+  background-color: #e4c46a;
+  color: #071e15;
+}
+
+/* Flat Segmented Vector Progress Bar */
+.tut-progress-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  user-select: none;
+}
+
+.tut-prog-seg {
+  flex: 1 1 0%;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #183a2c;
+  transition: background-color 140ms ease;
+}
+
+.tut-prog-seg.is-done {
+  background-color: #9e884a;
+}
+
+.tut-prog-seg.is-current {
+  background-color: #f2cf6b;
+}
+
+/* Flat Vector Footer Controls */
+.tut-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  user-select: none;
+}
+
+.tut-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: clamp(12.5px, 1.1cqw, 14.5px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease, opacity 120ms ease;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: clamp(12px, 3.35cqw, 14px);
+}
+
+.tut-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tut-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tut-btn-secondary {
+  border: 1.8px solid #bfa054;
+  background-color: #0e2e21;
+  color: #f0e6cc;
+}
+
+.tut-btn-secondary:hover:not(:disabled) {
+  background-color: #16402f;
+  border-color: #e4c46a;
+}
+
+.tut-btn-secondary:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.tut-btn-primary {
+  flex: 1 1 auto;
+  border: 1.8px solid #f4da8b;
+  background-color: #e4c46a;
+  color: #081c13;
+}
+
+.tut-btn-primary:hover {
+  background-color: #f0d484;
+}
+
+/* Equal 2-button split on PLAY closing ("もう一度見る" / "PLAY") */
+.tut-actions.is-equal .tut-btn {
+  flex: 1 1 0%;
+}
+
+/* ==========================================================================
+   NATIVE <dialog> FIRST-VISIT CONFIRMATION POPUP (Flat Vector, Modern Web Guidance)
+   ========================================================================== */
+dialog.tut-confirm-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(90vw, 376px);
+  border-radius: 10px;
+  border: 2px solid #d9ba6c;
+  background-color: #071e15;
+  color: #f4efe4;
+  box-shadow: 0 8px 0 #020c08;
+  font-family: 'Noto Sans JP', 'Inter', sans-serif;
+  overflow: visible;
+  touch-action: auto;
+}
+
+dialog.tut-confirm-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.tut-confirm-dialog::backdrop {
+  background-color: rgba(2, 10, 7, 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.tut-confirm-inner {
+  position: relative;
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.tut-confirm-frame {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  pointer-events: none;
+  color: rgba(217, 186, 108, 0.34);
+}
+
+.tut-confirm-emblem {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: #0f3023;
+  border: 1.8px solid #d9ba6c;
+  display: grid;
+  place-items: center;
+  color: #e6c66d;
+}
+
+.tut-confirm-emblem svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tut-confirm-badge {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background-color: #103224;
+  border: 1.5px solid #bfa054;
+  color: #f4df9f;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+
+.tut-confirm-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #f6df98;
+  line-height: 1.35;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.tut-confirm-desc {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #e4ede7;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.tut-confirm-form {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.tut-confirm-btn {
+  flex: 1 1 0%;
+  appearance: none;
+  min-height: 44px;
+  border-radius: 6px;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+.tut-confirm-btn:active {
+  transform: translateY(1px);
+}
+
+.tut-confirm-btn--no {
+  border: 1.8px solid #bfa054;
+  background-color: #0e2e21;
+  color: #f0e6cc;
+}
+
+.tut-confirm-btn--no:hover {
+  background-color: #16402f;
+  border-color: #e4c46a;
+}
+
+.tut-confirm-btn--yes {
+  border: 1.8px solid #f4da8b;
+  background-color: #e4c46a;
+  color: #081c13;
+}
+
+.tut-confirm-btn--yes:hover {
+  background-color: #f0d484;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-spotlight-ring,
+  .tut-card {
+    transition: none !important;
+  }
+}

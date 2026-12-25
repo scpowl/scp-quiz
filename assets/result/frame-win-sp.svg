@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 756 1344" width="756" height="1344" fill="none">
+  <defs>
+    <g id="win-index-sp">
+      <path fill="#0b0d14" d="
+        M -38 0 H -14 V 6 H -20 L -11 55 L -1 12 H -6 V 6 H 10 V 12 H 5 L 16 55 L 25 6 H 18 V 0 H 40 V 6 H 33 L 19 80 H 10 L 0 30 L -10 80 H -19 L -32 6 H -38 Z
+      "/>
+      <path fill="#0b0d14" d="
+        M 0 94
+        C -8 108 -30 125 -30 142
+        C -30 153 -22 159 -13 159
+        C -7 159 -3 156 -2 151
+        C -3 160 -6 166 -13 170
+        H 13
+        C 6 166 3 160 2 151
+        C 3 156 7 159 13 159
+        C 22 159 30 153 30 142
+        C 30 125 8 108 0 94 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Royal Navy Border (Mobile 9:16; sits behind the overlapping WIN! ribbon!) -->
+  <path
+    d="M 134 108 H 652 V 1106"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 622 1236 H 102 V 238"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left W + Spade -->
+  <use href="#win-index-sp" transform="translate(76, 54)" />
+
+  <!-- Bottom-Right Inverted W + Spade -->
+  <use href="#win-index-sp" transform="translate(680, 1290) rotate(180)" />
+</svg>

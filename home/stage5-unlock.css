@@ -1,0 +1,486 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — STAGE 5「オール・イン: ジョーカー」10s 13-FRAME BOSS UNLOCK VFX
+   - Layer 1: Background Occult Purple/Crimson Aura & Vignette (.s5x-aura-layer)
+   - Layer 2: Full-Viewport 2D Canvas VFX (#s5x-vfx-canvas)
+   - Layer 3: DOM Joker Boss Cut-In + Skewed BOSS INTRO Banner (.s5x-cutin-layer)
+   - Layer 4: Real STAGE 5 Card Slam Landing & Golden Border Glow
+   - Pre-Roll: Criss-Crossing WARNING! Caution Tapes with Tear-Apart Release
+   ========================================================================== */
+
+/* Viewport Shake Target (GPU-composited translate3d micro-shake) */
+.game-viewport.is-s5x-shaking {
+  will-change: transform;
+}
+
+/* Hidden Stage 5 slot before first unlock */
+.pc-card-slot[hidden],
+.sp-slide[hidden] {
+  display: none !important;
+}
+
+/* Stage 5 card invisible while slot occupies layout during PC unlock sequence (00.0s - 08.3s) */
+.stage-card.is-s5x-concealed {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.stage-card.is-s5x-materializing {
+  visibility: visible !important;
+  pointer-events: none !important;
+  transition: opacity 380ms ease-out;
+  opacity: 0.62;
+  filter: brightness(1.18);
+}
+
+.stage-card.is-s5x-slam {
+  visibility: visible !important;
+  opacity: 1 !important;
+  animation: s5xCardSlam 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow:
+    0 0 36px rgba(250, 212, 108, 0.85),
+    0 0 68px rgba(176, 68, 255, 0.62),
+    0 16px 40px rgba(0, 0, 0, 0.68);
+}
+
+@keyframes s5xCardSlam {
+  0% {
+    transform: scale(1.18) translateY(-10px);
+    filter: brightness(1.9) saturate(1.3);
+  }
+  42% {
+    transform: scale(0.96) translateY(3px);
+    filter: brightness(1.25);
+  }
+  72% {
+    transform: scale(1.02) translateY(-1px);
+    filter: brightness(1.08);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+.stage-card.is-s5x-afterglow {
+  visibility: visible !important;
+  opacity: 1 !important;
+  box-shadow:
+    0 0 26px rgba(246, 206, 106, 0.65),
+    0 0 46px rgba(168, 66, 255, 0.45),
+    0 14px 34px rgba(0, 0, 0, 0.62);
+  transition: box-shadow 700ms ease-out;
+}
+
+/* ==========================================================================
+   MASTER OVERLAY ROOT (Blocks ALL pointer/touch/scroll interaction during 0-10s)
+   ========================================================================== */
+.s5x-root {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  display: none;
+  pointer-events: auto;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.s5x-root.is-active {
+  display: block;
+}
+
+/* ==========================================================================
+   LAYER 1: BACKGROUND OCCULT PURPLE / CRIMSON AURA & PERIPHERAL VIGNETTE
+   ========================================================================== */
+.s5x-aura-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 68% 62% at var(--s5x-cx, 76%) var(--s5x-cy, 49%), rgba(122, 12, 24, 0.68) 0%, rgba(46, 10, 56, 0.72) 48%, rgba(18, 6, 30, 0.88) 100%);
+  box-shadow:
+    inset 0 0 110px 30px rgba(145, 10, 24, 0.78),
+    inset 0 0 40px 8px rgba(96, 12, 128, 0.42);
+  transition: opacity 420ms ease;
+}
+
+.s5x-aura-layer.is-red-alarm {
+  background:
+    radial-gradient(ellipse 68% 64% at 50% 50%, transparent 44%, rgba(165, 10, 10, 0.42) 76%, rgba(185, 8, 8, 0.88) 100%);
+  box-shadow:
+    inset 0 0 95px 30px rgba(196, 12, 12, 0.86),
+    inset 0 0 30px 6px rgba(235, 28, 22, 0.66);
+  opacity: 1;
+  animation: s5xRedAlarmPulse 1.05s ease-in-out infinite;
+}
+
+.s5x-aura-layer.is-occult {
+  animation: none;
+  opacity: 1;
+}
+
+.s5x-aura-layer.is-restoring {
+  animation: none;
+  opacity: 0;
+  transition: opacity 1900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes s5xRedAlarmPulse {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+/* ==========================================================================
+   PRE-ROLL & FRAME 01: CRISS-CROSSING WARNING! CAUTION TAPES (SPLIT-TEAR RELEASE)
+   ========================================================================== */
+.s5x-tape-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.s5x-tape-wrap {
+  position: absolute;
+  left: -18%;
+  width: 136%;
+  transform-origin: center center;
+  transform: rotate(var(--tape-rot, 0deg));
+  z-index: var(--tape-z, 2);
+}
+
+/* Split each tape into left half & right half so at 00.0s it tears apart cleanly left/right! */
+.s5x-tape-half {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--tape-h, 6.6cqb);
+  opacity: 0;
+  transition:
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease;
+  transition-delay: var(--tape-delay, 0ms);
+}
+
+.s5x-tape-half--left {
+  clip-path: polygon(0 0, 50.5% 0, 48.5% 50%, 51% 100%, 0 100%);
+  transform: translate3d(-105%, 0, 0);
+}
+
+.s5x-tape-half--right {
+  clip-path: polygon(49.5% 0, 100% 0, 100% 100%, 50% 100%, 47.8% 50%);
+  transform: translate3d(105%, 0, 0);
+}
+
+.s5x-tape-layer.is-tapes-in .s5x-tape-half {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+/* 00.0s Tear-apart release (引き裂かれるように左右へ捌ける) */
+.s5x-tape-layer.is-tapes-tearing .s5x-tape-half {
+  transition:
+    transform 820ms cubic-bezier(0.45, 0, 0.85, 0.35),
+    opacity 320ms ease 480ms;
+  transition-delay: var(--tape-tear-delay, 0ms);
+  opacity: 0;
+}
+
+.s5x-tape-layer.is-tapes-tearing .s5x-tape-half--left {
+  transform: translate3d(-62%, -8%, 0) rotate(-3deg);
+}
+
+.s5x-tape-layer.is-tapes-tearing .s5x-tape-half--right {
+  transform: translate3d(62%, 8%, 0) rotate(3deg);
+}
+
+.s5x-tape {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--tape-h, 6.6cqb);
+  background: linear-gradient(180deg, #ffe234 0%, #f8d01a 52%, #e6b80e 100%);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+}
+
+.s5x-tape-stripe {
+  flex: none;
+  width: 200%;
+  height: var(--stripe-h, 1.15cqb);
+  background: repeating-linear-gradient(
+    -52deg,
+    #111111 0px,
+    #111111 var(--stripe-w, 12px),
+    transparent var(--stripe-w, 12px),
+    transparent calc(var(--stripe-w, 12px) * 2)
+  );
+  animation: s5xTapeScroll var(--scroll-dur, 11s) linear infinite;
+  animation-direction: var(--scroll-dir, normal);
+}
+
+.s5x-tape-marquee {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: s5xTapeScroll var(--scroll-dur, 11s) linear infinite;
+  animation-direction: var(--scroll-dir, normal);
+}
+
+.s5x-tape-chunk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--warn-gap, 2.8cqi);
+  padding-right: var(--warn-gap, 2.8cqi);
+  font-family: 'Inter', 'Arial Black', sans-serif;
+  font-weight: 900;
+  font-size: var(--warn-fs, 3.35cqb);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #111111;
+  white-space: nowrap;
+}
+
+@keyframes s5xTapeScroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+/* PC 16:9 Tape Layout (2 Criss-Crossing Top + 2 Bottom) */
+.pc-viewport .s5x-tape-layer {
+  --tape-h: 6.7cqb;
+  --stripe-h: 1.15cqb;
+  --stripe-w: 13px;
+  --warn-fs: 3.35cqb;
+  --warn-gap: 2.8cqi;
+}
+.pc-viewport .s5x-tape-wrap[data-tape="1"] { top: 7.2cqb; --tape-rot: 4.1deg; --tape-delay: 0ms; --tape-tear-delay: 0ms; --tape-z: 2; --scroll-dur: 13s; --scroll-dir: normal; }
+.pc-viewport .s5x-tape-wrap[data-tape="2"] { top: 7.8cqb; --tape-rot: -5.0deg; --tape-delay: 75ms; --tape-tear-delay: 60ms; --tape-z: 3; --scroll-dur: 11.5s; --scroll-dir: reverse; }
+.pc-viewport .s5x-tape-wrap[data-tape="3"] { bottom: 13.5cqb; --tape-rot: 4.2deg; --tape-delay: 40ms; --tape-tear-delay: 30ms; --tape-z: 2; --scroll-dur: 12.5s; --scroll-dir: reverse; }
+.pc-viewport .s5x-tape-wrap[data-tape="4"] { bottom: 12.2cqb; --tape-rot: -4.9deg; --tape-delay: 110ms; --tape-tear-delay: 90ms; --tape-z: 3; --scroll-dur: 11s; --scroll-dir: normal; }
+
+/* Mobile 9:16 Tape Layout (3 Layered Criss-Crossing Top + 3 Bottom) */
+.sp-viewport .s5x-tape-layer {
+  --tape-h: 5.2cqb;
+  --stripe-h: 0.9cqb;
+  --stripe-w: 9px;
+  --warn-fs: 2.6cqb;
+  --warn-gap: 4.5cqi;
+}
+.sp-viewport .s5x-tape-wrap[data-tape="1"] { top: 12.2cqb; --tape-rot: 8.6deg; --tape-delay: 0ms; --tape-tear-delay: 0ms; --tape-z: 1; --scroll-dur: 12s; --scroll-dir: normal; }
+.sp-viewport .s5x-tape-wrap[data-tape="2"] { top: 15.0cqb; --tape-rot: -10.5deg; --tape-delay: 65ms; --tape-tear-delay: 40ms; --tape-z: 2; --scroll-dur: 10.5s; --scroll-dir: reverse; }
+.sp-viewport .s5x-tape-wrap[data-tape="3"] { top: 21.6cqb; --tape-rot: -8.6deg; --tape-delay: 125ms; --tape-tear-delay: 80ms; --tape-z: 3; --scroll-dur: 11.5s; --scroll-dir: normal; }
+.sp-viewport .s5x-tape-wrap[data-tape="4"] { bottom: 23.8cqb; --tape-rot: 8.8deg; --tape-delay: 35ms; --tape-tear-delay: 20ms; --tape-z: 1; --scroll-dur: 12s; --scroll-dir: reverse; }
+.sp-viewport .s5x-tape-wrap[data-tape="5"] { bottom: 21.4cqb; --tape-rot: -10.2deg; --tape-delay: 95ms; --tape-tear-delay: 60ms; --tape-z: 2; --scroll-dur: 10.5s; --scroll-dir: normal; }
+.sp-viewport .s5x-tape-wrap[data-tape="6"] { bottom: 14.2cqb; --tape-rot: 7.6deg; --tape-delay: 155ms; --tape-tear-delay: 100ms; --tape-z: 3; --scroll-dur: 11.2s; --scroll-dir: reverse; }
+
+/* ==========================================================================
+   LAYER 2: FULL-VIEWPORT 2D CANVAS VFX
+   ========================================================================== */
+.s5x-vfx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+}
+
+/* ==========================================================================
+   LAYER 3: DOM JOKER BOSS CUT-IN & SKEWED BOSS INTRO BANNER (05.8s - 08.4s)
+   ========================================================================== */
+.s5x-cutin-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.s5x-joker-anchor {
+  position: absolute;
+  left: var(--s5x-cx, 76%);
+  top: var(--s5x-cy, 49%);
+  width: var(--s5x-joker-sz, 500px);
+  height: var(--s5x-joker-sz, 500px);
+  transform: translate(-50%, -52%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+
+.s5x-joker-sprite-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 52%;
+  will-change: transform, filter, opacity;
+}
+
+.s5x-joker-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.72));
+}
+
+/* Glowing White Eyes Overlay during 05.8s Backlit Silhouette Emerge */
+.s5x-joker-eyes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.s5x-joker-eye {
+  position: absolute;
+  width: 3.4%;
+  height: 2.1%;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 8px 3px #ffffff,
+    0 0 22px 8px rgba(206, 150, 255, 0.92),
+    0 0 38px 12px rgba(255, 110, 40, 0.65);
+  transform: translate(-50%, -50%);
+}
+
+.s5x-joker-eye--l {
+  left: 45.2%;
+  top: 31.2%;
+}
+
+.s5x-joker-eye--r {
+  left: 51.6%;
+  top: 29.8%;
+}
+
+/* Skewed Gold / Crimson BOSS INTRO Logo Banner (06.6s - 08.0s, matches Frame 07!) */
+.s5x-boss-banner {
+  position: absolute;
+  left: var(--s5x-cx, 76%);
+  top: calc(var(--s5x-cy, 49%) + var(--s5x-banner-dy, 120px));
+  transform: translate(-50%, -50%) rotate(-7deg) scale(1.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+  z-index: 6;
+}
+
+.s5x-boss-banner.is-shown {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease;
+}
+
+.s5x-boss-banner.is-dissolving {
+  opacity: 0;
+  transform: translate(-44%, -54%) rotate(-7deg) scale(1.06);
+  filter: brightness(2.0) blur(3px);
+  transition:
+    transform 460ms ease-in,
+    opacity 420ms ease-in,
+    filter 400ms ease-in;
+}
+
+.s5x-banner-stage-pill {
+  padding: 3px 16px;
+  background: linear-gradient(180deg, #2a180d 0%, #140905 100%);
+  border: 2px solid #f2cf70;
+  border-radius: 4px;
+  color: #ffe799;
+  font-family: 'Inter', sans-serif;
+  font-size: var(--s5x-pill-fs, 16px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), 0 0 14px rgba(246, 198, 72, 0.45);
+}
+
+.s5x-banner-title {
+  position: relative;
+  margin: 0;
+  padding: 4px 20px;
+  background: linear-gradient(180deg, rgba(46, 10, 12, 0.92) 0%, rgba(20, 4, 8, 0.96) 100%);
+  border-top: 2.5px solid #ffd86b;
+  border-bottom: 2.5px solid #ffd86b;
+  color: #fff2be;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: var(--s5x-title-fs, 32px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 14px rgba(255, 164, 36, 0.9),
+    0 3px 0 #4d0d0d,
+    0 5px 14px rgba(0, 0, 0, 0.95);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(220, 42, 24, 0.55);
+  overflow: hidden;
+}
+
+.s5x-banner-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 30%, rgba(255, 250, 220, 0.85) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+
+.s5x-boss-banner.is-shown .s5x-banner-title::after {
+  animation: s5xBannerGleam 520ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+@keyframes s5xBannerGleam {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(130%); }
+}
+
+/* White-Gold Incandescent Screen Flash (04.8s burst & 08.8s slam) */
+.s5x-flash-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 55% 75% at var(--s5x-cx, 76%) var(--s5x-cy, 49%), rgba(255, 252, 232, 0.96) 0%, rgba(255, 214, 118, 0.62) 45%, rgba(168, 72, 255, 0.22) 78%, transparent 100%);
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s5x-tape-stripe,
+  .s5x-tape-marquee,
+  .s5x-aura-layer.is-red-alarm,
+  .s5x-boss-banner.is-shown .s5x-banner-title::after,
+  .stage-card.is-s5x-slam {
+    animation: none !important;
+  }
+  .s5x-flash-veil {
+    display: none !important;
+  }
+}

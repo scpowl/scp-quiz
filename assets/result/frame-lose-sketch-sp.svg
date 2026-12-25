@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1125 2000" width="1125" height="2000" fill="none">
+  <defs>
+    <pattern id="chalk-hatch-sp" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#d5d8de" stroke-width="2.6" opacity="0.62"/>
+      <line x1="6" y1="0" x2="6" y2="12" stroke="#9ea3ac" stroke-width="1.4" opacity="0.45"/>
+    </pattern>
+    <g id="lose-sketch-index-sp">
+      <path fill="url(#chalk-hatch-sp)" stroke="#e6e8ec" stroke-width="3.8" stroke-linejoin="round" d="
+        M -38 0 H 8 V 10 H -5 V 106 H 18 C 27 106 32 97 36 80 H 44 L 40 118 H -38 V 108 H -25 V 10 H -38 Z
+      "/>
+      <path fill="url(#chalk-hatch-sp)" stroke="#e6e8ec" stroke-width="3.6" stroke-linejoin="round" d="
+        M -4 146 C -18 167 -48 190 -48 214 C -48 231 -35 240 -22 240 C -15 240 -10 237 -6 233
+        L -14 214 L 3 199 L -11 181 L 1 164 Z
+      "/>
+      <path fill="url(#chalk-hatch-sp)" stroke="#e6e8ec" stroke-width="3.6" stroke-linejoin="round" d="
+        M 5 142 L 13 163 L -1 181 L 13 200 L -1 217 L 5 231
+        C 9 236 15 240 23 240 C 37 240 48 230 48 214 C 48 189 20 164 5 142 Z
+      "/>
+      <path fill="url(#chalk-hatch-sp)" stroke="#e6e8ec" stroke-width="3.4" stroke-linejoin="round" d="
+        M -2 228 C -3 240 -9 249 -19 254 H 20 C 10 249 5 240 4 228 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Faint drafting guide lines -->
+  <line x1="562.5" y1="100" x2="562.5" y2="1900" stroke="#7c8088" stroke-width="1.6" opacity="0.32"/>
+  <path d="M 218 162 H 1018 M 971 112 V 1612 M 907 1840 H 102 M 152 1890 V 386" stroke="#7c8088" stroke-width="1.8" opacity="0.5"/>
+
+  <!-- Double-Ruled Chalk Frame -->
+  <path d="M 218 156 H 977 V 1612" stroke="#d8dbe0" stroke-width="4.8" stroke-linecap="round"/>
+  <path d="M 218 168 H 965 V 1612" stroke="#b6bac2" stroke-width="3.2" stroke-linecap="round" opacity="0.78"/>
+  <path d="M 907 1846 H 146 V 386" stroke="#d8dbe0" stroke-width="4.8" stroke-linecap="round"/>
+  <path d="M 907 1834 H 158 V 386" stroke="#b6bac2" stroke-width="3.2" stroke-linecap="round" opacity="0.78"/>
+
+  <use href="#lose-sketch-index-sp" transform="translate(138, 96)" />
+  <use href="#lose-sketch-index-sp" transform="translate(987, 1904) rotate(180)" />
+</svg>

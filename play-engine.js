@@ -1,0 +1,2622 @@
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // TRUMP CASINO QUIZ — PLAY ENGINE (PC 16:9 & MOBILE 9:16)
+  // - Strict visual adherence to attached images
+  // - 0.500s physical playing-card flip before typewriter reveal
+  // - Transplanted ink-brush cut-in & FINISH! casino gold cut-in
+  // - IME-safe input validation, scroll containment, mobile visualViewport sync
+  // =========================================================================
+
+  // External question bank loaded from data/minhaya-questions.js (not embedded in HTML)
+  function getQuestionBank() {
+    if (Array.isArray(window.MINHAYA_QUESTIONS) && window.MINHAYA_QUESTIONS.length > 0) {
+      return window.MINHAYA_QUESTIONS;
+    }
+    return [];
+  }
+
+  const MAX_HEARTS = 3;
+  const SETTINGS_STORAGE_KEY = 'scp_quiz_settings_v1';
+
+  function loadGameSettings() {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            soundEnabled: parsed.soundEnabled !== false,
+            calmPlayMusic: Boolean(parsed.calmPlayMusic),
+            oneCharHint: Boolean(parsed.oneCharHint),
+            hardcore: Boolean(parsed.hardcore),
+          };
+        }
+      }
+    } catch (_) {
+      // file:// or restricted storage fallback
+    }
+    return { soundEnabled: true, calmPlayMusic: false, oneCharHint: false, hardcore: false };
+  }
+
+  let sharedAudioCtx = null;
+  function playSynthSfx(kind, soundEnabled) {
+    if (!soundEnabled) return;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    try {
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtor();
+      if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+      const now = sharedAudioCtx.currentTime;
+      const playTone = (freq, startOffset, dur, gainPeak, type = 'sine') => {
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+        osc.connect(gain);
+        gain.connect(sharedAudioCtx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + dur + 0.02);
+      };
+
+      if (kind === 'correct') {
+        playTone(659.25, 0, 0.14, 0.08, 'triangle');
+        playTone(880.0, 0.08, 0.22, 0.09, 'triangle');
+      } else if (kind === 'wrong') {
+        playTone(220.0, 0, 0.16, 0.08, 'sawtooth');
+        playTone(164.81, 0.10, 0.22, 0.07, 'sawtooth');
+      } else if (kind === 'flip') {
+        playTone(420.0, 0, 0.055, 0.035, 'sine');
+      } else if (kind === 'finish') {
+        playTone(523.25, 0, 0.14, 0.07, 'triangle');
+        playTone(659.25, 0.09, 0.14, 0.07, 'triangle');
+        playTone(783.99, 0.18, 0.28, 0.08, 'triangle');
+      } else if (kind === 'alarm') {
+        playTone(440.0, 0.0, 0.20, 0.055, 'sawtooth');
+        playTone(349.23, 0.22, 0.24, 0.05, 'sawtooth');
+        playTone(440.0, 0.56, 0.20, 0.055, 'sawtooth');
+        playTone(349.23, 0.78, 0.24, 0.05, 'sawtooth');
+      }
+    } catch (_) {
+      // Ignore Web Audio restriction errors
+    }
+  }
+
+  // Typewriter reveal timing (synced with play-common.css .tw-char)
+  const TYPEWRITER_STAGGER_MS = 52;
+  const TYPEWRITER_CHAR_ANIM_MS = 85;
+
+  // Per-question automatic time limit: 5 seconds per answer character
+  function getQuestionTimeLimit(question) {
+    const len = Array.from(String((question && question.answer) || '')).length;
+    return Math.max(1, len) * 5;
+  }
+
+  // Exact typewriter display duration for a question's full text (ms)
+  function getQuestionReadDurationMs(question) {
+    const len = Array.from(String((question && question.question) || '')).length;
+    if (len <= 0) return 0;
+    return (len - 1) * TYPEWRITER_STAGGER_MS + TYPEWRITER_CHAR_ANIM_MS;
+  }
+
+  const STAGES = [
+    { id: 1, label: 'STAGE 1', name: 'ファースト・ハンド', questionCount: 10, difficulties: ['低'] },
+    { id: 2, label: 'STAGE 2', name: 'ジャック・カルテット', questionCount: 20, difficulties: ['低', '中'] },
+    { id: 3, label: 'STAGE 3', name: 'クイーン・ティータイム', questionCount: 20, difficulties: ['中', '難', '激難'] },
+    { id: 4, label: 'STAGE 4', name: 'ロイヤル・フラッシュ', questionCount: 20, difficulties: ['難', '激難'] },
+    { id: 5, label: 'STAGE 5', name: 'オール・イン: ジョーカー', questionCount: 20, difficulties: null },
+  ];
+
+  const LOUNGE_DIFF_FILTERS = {
+    easy: ['低'],
+    normal: ['低', '中'],
+    hard: ['難', '激難'],
+    all: null,
+  };
+
+  function getFilteredQuestions(allowedDifficulties) {
+    const bank = getQuestionBank();
+    if (!Array.isArray(allowedDifficulties) || allowedDifficulties.length === 0) {
+      return bank;
+    }
+    const allowedSet = new Set(allowedDifficulties);
+    const filtered = bank.filter((item) => allowedSet.has(item.difficulty));
+    return filtered.length > 0 ? filtered : bank;
+  }
+
+  function getStageMeta(stageId) {
+    const id = Math.max(1, Math.min(STAGES.length, Number(stageId) || 1));
+    return STAGES[id - 1];
+  }
+
+  const LOUNGE_DIFF_LABELS = {
+    easy: 'EASY',
+    normal: 'NORMAL',
+    hard: 'HARD',
+    all: 'ALL',
+  };
+
+  function normalizeLoungeConfig(cfg = {}) {
+    const rawDiff = String(cfg.difficulty || 'easy').toLowerCase();
+    const difficulty = LOUNGE_DIFF_LABELS[rawDiff] ? rawDiff : 'easy';
+    const difficultyLabel = String(cfg.difficultyLabel || LOUNGE_DIFF_LABELS[difficulty]).toUpperCase();
+    const parsedCount = Number(cfg.questionCount);
+    const questionCount = [5, 10, 20, 30].includes(parsedCount)
+      ? parsedCount
+      : Math.max(1, Math.min(30, Number.isFinite(parsedCount) ? Math.round(parsedCount) : 10));
+    return { difficulty, difficultyLabel, questionCount };
+  }
+
+  const BEST_RECORDS_STORAGE_KEY = 'scp_quiz_best_records_v1';
+  const STAGE5_UNLOCK_KEY = 'scp_quiz_stage5_unlocked_v1';
+  const PROGRESS_STORAGE_KEY = 'scp_quiz_progress_v1';
+  const STATS_STORAGE_KEY = 'scp_quiz_stats_v1';
+  const HISTORY_STORAGE_KEY = 'scp_quiz_history_v1';
+  let memoryBestRecords = {};
+
+  function isStage5Unlocked() {
+    try {
+      return window.localStorage.getItem(STAGE5_UNLOCK_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setStage5Unlocked(unlocked) {
+    try {
+      if (unlocked) window.localStorage.setItem(STAGE5_UNLOCK_KEY, '1');
+      else window.localStorage.removeItem(STAGE5_UNLOCK_KEY);
+    } catch (_) {}
+  }
+
+  function loadMaxUnlockedStage() {
+    let maxStage = 1;
+    try {
+      const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.maxUnlockedStage === 'number') {
+          maxStage = Math.max(1, Math.min(STAGES.length, Math.floor(parsed.maxUnlockedStage)));
+        }
+      }
+    } catch (_) {}
+    if (isStage5Unlocked()) maxStage = Math.max(maxStage, 5);
+    return maxStage;
+  }
+
+  function saveMaxUnlockedStage(stageNum) {
+    const clamped = Math.max(1, Math.min(STAGES.length, Math.floor(Number(stageNum) || 1)));
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ maxUnlockedStage: clamped }));
+    } catch (_) {}
+    return clamped;
+  }
+
+  function formatHistoryTimestamp(dateObj = new Date()) {
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    const h = String(dateObj.getHours()).padStart(2, '0');
+    const min = String(dateObj.getMinutes()).padStart(2, '0');
+    return `${m}/${d} ${h}:${min}`;
+  }
+
+  function persistQuizAnswerRecord({ question, userAnswer, correctAnswer, isCorrect, isEndless, answeredCount }) {
+    try {
+      // 1. Update cumulative stats
+      let stats = { maxStreak: 0, currentStreak: 0, totalAnswers: 0, totalCorrect: 0, maxEndless: 0 };
+      const rawStats = window.localStorage.getItem(STATS_STORAGE_KEY);
+      if (rawStats) {
+        const parsed = JSON.parse(rawStats);
+        if (parsed && typeof parsed === 'object') {
+          stats = {
+            maxStreak: Math.max(0, Number(parsed.maxStreak) || 0),
+            currentStreak: Math.max(0, Number(parsed.currentStreak) || 0),
+            totalAnswers: Math.max(0, Number(parsed.totalAnswers) || 0),
+            totalCorrect: Math.max(0, Number(parsed.totalCorrect) || 0),
+            maxEndless: Math.max(0, Number(parsed.maxEndless) || 0),
+          };
+        }
+      }
+      stats.totalAnswers += 1;
+      if (isCorrect) {
+        stats.totalCorrect += 1;
+        stats.currentStreak += 1;
+        if (stats.currentStreak > stats.maxStreak) stats.maxStreak = stats.currentStreak;
+      } else {
+        stats.currentStreak = 0;
+      }
+      if (isEndless && answeredCount > stats.maxEndless) {
+        stats.maxEndless = answeredCount;
+      }
+      window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+
+      // 2. Prepend detailed answer history (up to 300 most recent entries)
+      let history = [];
+      const rawHist = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (rawHist) {
+        const parsedH = JSON.parse(rawHist);
+        if (Array.isArray(parsedH)) history = parsedH;
+      }
+      history.unshift({
+        time: formatHistoryTimestamp(),
+        ok: Boolean(isCorrect),
+        q: String(question || ''),
+        you: String(userAnswer || ''),
+        ans: String(correctAnswer || ''),
+      });
+      if (history.length > 300) history.length = 300;
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+    } catch (_) {}
+  }
+
+  function loadBestRecords() {
+    try {
+      const raw = window.localStorage.getItem(BEST_RECORDS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          memoryBestRecords = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {
+      // file:// or restricted storage fallback
+    }
+    return memoryBestRecords;
+  }
+
+  function saveBestRecords(records) {
+    memoryBestRecords = records;
+    try {
+      window.localStorage.setItem(BEST_RECORDS_STORAGE_KEY, JSON.stringify(records));
+    } catch (_) {
+      // Fallback stays in memoryBestRecords for current session
+    }
+  }
+
+  function getLoungeRecordKey(difficulty, questionCount) {
+    const diff = String(difficulty || 'easy').toLowerCase();
+    const count = Math.max(1, Number(questionCount) || 10);
+    return `lounge:${diff}:${count}`;
+  }
+
+  /**
+   * Evaluates and persists per-setting NEW BEST record.
+   * For Lounge, each (difficulty, questionCount) pair is tracked independently.
+   * Beats previous record if:
+   *  - No prior record exists for this key, OR
+   *  - Higher correct count, OR
+   *  - Equal correct count with better time (lower elapsed seconds in Lounge).
+   */
+  function evaluateAndSaveBestRecord(recordKey, correctCount, timeMetricSeconds, isLowerTimeBetter = true) {
+    const records = loadBestRecords();
+    const prev = records[recordKey];
+    const c = Number(correctCount) || 0;
+    const t = Number(timeMetricSeconds) || 0;
+    let isNewBest = false;
+    if (!prev) {
+      isNewBest = true;
+    } else if (c > prev.correct) {
+      isNewBest = true;
+    } else if (c === prev.correct) {
+      isNewBest = isLowerTimeBetter ? (t < prev.time) : (t > prev.time);
+    }
+    if (isNewBest) {
+      records[recordKey] = { correct: c, time: t, updatedAt: Date.now() };
+      saveBestRecords(records);
+    }
+    return isNewBest;
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  // Feature-detect native display transition support for <dialog> exit fallback
+  const canTransitionDisplay = (() => {
+    const el = document.createElement('div');
+    return 'transitionBehavior' in el.style && CSS.supports('transition-behavior', 'allow-discrete');
+  })();
+
+  function closeTopLayerDialog(dialog, returnValue = '') {
+    if (!dialog || !dialog.open) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (canTransitionDisplay || reduced) {
+      dialog.close(returnValue);
+      return;
+    }
+    if (dialog.dataset.closing) return;
+    dialog.dataset.closing = '';
+    const done = () => {
+      delete dialog.dataset.closing;
+      if (dialog.open) dialog.close(returnValue);
+    };
+    dialog.addEventListener('transitionend', done, { once: true });
+    setTimeout(done, 260);
+  }
+
+  function hasInvalidChars(value) {
+    if (!value) return false;
+    // Allow Kanji, Kana, Latin, digits, and standard punctuation (reject only control characters)
+    return /[\u0000-\u001F\u007F]/.test(value);
+  }
+
+  function expandKanaIteration(str) {
+    let out = '';
+    for (const ch of Array.from(String(str || ''))) {
+      if ((ch === 'ゝ' || ch === 'ヽ') && out.length > 0) {
+        out += out[out.length - 1];
+      } else if ((ch === 'ゞ' || ch === 'ヾ') && out.length > 0) {
+        const prev = out[out.length - 1];
+        out += String.fromCharCode(prev.charCodeAt(0) + 1);
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function foldLatinDiacritics(str) {
+    return String(str || '')
+      .replace(/[øØ]/g, 'o')
+      .replace(/[œŒ]/g, 'oe')
+      .replace(/[æÆ]/g, 'ae')
+      .replace(/ß/g, 'ss')
+      .replace(/[łŁ]/g, 'l')
+      .replace(/[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/g, (ch) =>
+        ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      );
+  }
+
+  const STRIP_PUNCT_RE = /[\s!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~・、。「」『』（）〈〉《》【】〔〕［］！？〜～‐‑–—―“”‘’'"…※☆♡♥♠♦♣♪★™]+/g;
+
+  function normalizeAnswer(str) {
+    if (!str) return '';
+    let s = String(str).replace(/™/g, '');
+    s = expandKanaIteration(s);
+    s = foldLatinDiacritics(s);
+    s = s.normalize('NFKC');
+    s = s.replace(/[\u30A1-\u30F6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    s = s.toLowerCase();
+    s = s.replace(STRIP_PUNCT_RE, '');
+    return s;
+  }
+
+  function phoneticNorm(normStr) {
+    return String(normStr || '')
+      .replace(/ゔぁ/g, 'ば')
+      .replace(/ゔぃ/g, 'び')
+      .replace(/ゔぇ/g, 'べ')
+      .replace(/ゔぉ/g, 'ぼ')
+      .replace(/ゔゅ/g, 'びゅ')
+      .replace(/ゔ/g, 'ぶ');
+  }
+
+  function compileSlotVariants(slot, usePhonetic) {
+    const rawList = typeof slot === 'string'
+      ? [slot]
+      : (Array.isArray(slot) ? slot : (Array.isArray(slot.v) ? slot.v : [slot.v]));
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < rawList.length; i++) {
+      let n = normalizeAnswer(rawList[i]);
+      if (usePhonetic) n = phoneticNorm(n);
+      if (!seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    return {
+      variants: out,
+      optional: !Array.isArray(slot) && typeof slot === 'object' && slot !== null && Boolean(slot.o),
+    };
+  }
+
+  /**
+   * Memoized DP word-level matcher: accepts any valid combination of per-word
+   * spelling/reading variants (e.g. mixed Kanji + Kana + English) in O(L * K).
+   */
+  function matchWordSlots(normInput, slots, usePhonetic = false) {
+    if (!normInput || !Array.isArray(slots) || slots.length === 0) return false;
+    const target = usePhonetic ? phoneticNorm(normInput) : normInput;
+    const len = target.length;
+    const n = slots.length;
+    const compiled = slots.map((s) => compileSlotVariants(s, usePhonetic));
+    const memo = new Map();
+
+    function dp(pos, idx) {
+      if (idx === n) return pos === len;
+      const key = pos * (n + 1) + idx;
+      if (memo.has(key)) return memo.get(key);
+      const { variants, optional } = compiled[idx];
+      let ok = false;
+      if (optional && dp(pos, idx + 1)) {
+        ok = true;
+      } else {
+        for (let i = 0; i < variants.length; i++) {
+          const v = variants[i];
+          if (v === '') {
+            if (dp(pos, idx + 1)) { ok = true; break; }
+            continue;
+          }
+          if (target.startsWith(v, pos) && dp(pos + v.length, idx + 1)) {
+            ok = true;
+            break;
+          }
+        }
+      }
+      memo.set(key, ok);
+      return ok;
+    }
+
+    return dp(0, 0);
+  }
+
+  function matchesQuestionAnswer(rawInput, question) {
+    if (!question) return false;
+    const normUser = normalizeAnswer(rawInput);
+    if (!normUser) return false;
+    const phonUser = phoneticNorm(normUser);
+
+    const normAns = normalizeAnswer(question.answer);
+    if (normUser === normAns || phonUser === phoneticNorm(normAns)) return true;
+
+    if (Array.isArray(question.w) && question.w.length > 0) {
+      if (matchWordSlots(normUser, question.w, false) || matchWordSlots(normUser, question.w, true)) {
+        return true;
+      }
+    }
+
+    if (Array.isArray(question.p)) {
+      for (let i = 0; i < question.p.length; i++) {
+        const pat = question.p[i];
+        if (matchWordSlots(normUser, pat, false) || matchWordSlots(normUser, pat, true)) {
+          return true;
+        }
+      }
+    }
+
+    // Legacy flat `accepts` fallback (for custom/test questions)
+    if (Array.isArray(question.accepts)) {
+      for (let i = 0; i < question.accepts.length; i++) {
+        const na = normalizeAnswer(question.accepts[i]);
+        if (na && (normUser === na || phonUser === phoneticNorm(na))) return true;
+      }
+    }
+    return false;
+  }
+
+  function formatAnswerCutinSub(question) {
+    if (!question) return '';
+    const ans = String(question.answer || '');
+    const rd = String(question.reading || '');
+    if (rd && normalizeAnswer(rd) !== normalizeAnswer(ans) && (ans.length + rd.length) <= 28) {
+      return `${ans}（${rd}）`;
+    }
+    return ans;
+  }
+
+  function pickFairHintCharIndex(answerStr) {
+    const chars = Array.from(String(answerStr || ''));
+    if (chars.length === 0) return -1;
+    const meaningful = [];
+    for (let i = 0; i < chars.length; i++) {
+      if (normalizeAnswer(chars[i]).length > 0) meaningful.push(i);
+    }
+    const pool = meaningful.length > 0 ? meaningful : chars.map((_, idx) => idx);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function shuffle(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${m}:${r}`;
+  }
+
+  const supportsSiblingIndex =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('animation-delay: calc(sibling-index() * 0.1s)');
+
+  function initPlayScreen() {
+    const stageEl = $('play-stage');
+    if (!stageEl) return;
+
+    const mode = stageEl.dataset.playMode === 'mobile' ? 'mobile' : 'pc';
+    let currentStageId = 1;
+    let gameSettings = loadGameSettings();
+
+    function getMaxHearts() {
+      return gameSettings.hardcore ? 1 : MAX_HEARTS;
+    }
+
+    function applyGameSettings(nextSettings) {
+      if (!nextSettings || typeof nextSettings !== 'object') return;
+      gameSettings = {
+        soundEnabled: nextSettings.soundEnabled !== false,
+        calmPlayMusic: Boolean(nextSettings.calmPlayMusic),
+        oneCharHint: Boolean(nextSettings.oneCharHint),
+        hardcore: Boolean(nextSettings.hardcore),
+      };
+      try {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(gameSettings));
+      } catch (_) {}
+      if (window.SCPBgm) {
+        window.SCPBgm.setEnabled(gameSettings.soundEnabled);
+        if (typeof window.SCPBgm.setCalmPlayMusic === 'function') {
+          window.SCPBgm.setCalmPlayMusic(gameSettings.calmPlayMusic);
+        }
+      }
+      stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
+      if (session.active && session.deck.length > 0) {
+        const q = currentQuestion();
+        if (q) renderAnswerCircles(q.answer, session.hintCharIndex);
+      }
+    }
+
+    function setActiveStage(stageId) {
+      const meta = getStageMeta(stageId);
+      currentStageId = meta.id;
+      return meta;
+    }
+
+    const cardPhysics = new window.CardFlipPhysics({
+      mode,
+      stageEl,
+      cardPivotEl: $('card-pivot'),
+      shadowCanvas: $('card-shadow-canvas'),
+      backLightEl: $('card-back-light'),
+      frontLightEl: $('card-front-light'),
+      thicknessEl: $('card-edge-rim'),
+    });
+
+    const resultTransition = window.PlayResultTransition
+      ? new window.PlayResultTransition({
+          containerEl: stageEl.parentElement,
+          playStageEl: stageEl,
+          device: mode,
+          onRequestRetry: (target) => {
+            if (target && typeof target === 'object' && target.isLounge) {
+              startLoungeQuiz(target, 360, {
+                keepCurtain: !target.keepPlayCurtain,
+                keepPlayCurtain: Boolean(target.keepPlayCurtain),
+                deferFlip: Boolean(target.deferFlip),
+              });
+              return;
+            }
+            if (target && typeof target === 'object' && typeof target.stageId === 'number') {
+              setActiveStage(target.stageId);
+              startQuiz(360, {
+                keepCurtain: !target.keepPlayCurtain,
+                keepPlayCurtain: Boolean(target.keepPlayCurtain),
+                deferFlip: Boolean(target.deferFlip),
+              });
+              return;
+            }
+            if (typeof target === 'number') setActiveStage(target);
+            startQuiz(360, { keepCurtain: true });
+          },
+          onRequestHomeComplete: () => {
+            session.active = false;
+            session.isTransitioning = false;
+            cancelQuestionReading();
+            clearInterval(session.timerId);
+            clearTimeout(session.flipDelayId);
+          },
+        })
+      : null;
+
+    const session = {
+      active: false,
+      isPaused: false,
+      isFlipping: false,
+      isReading: false,
+      isTransitioning: false,
+      isLounge: false,
+      isEndless: false,
+      loungeDifficulty: 'easy',
+      loungeDifficultyLabel: 'EASY',
+      loungeQuestionCount: 10,
+      deck: [],
+      results: [], // 'correct' | 'wrong' per question index
+      index: 0,
+      answeredCount: 0,
+      correctCount: 0,
+      streak: 0,
+      maxHearts: MAX_HEARTS,
+      hearts: MAX_HEARTS,
+      hintCharIndex: -1,
+      questionTimeLimit: 4,
+      remainingSeconds: 4,
+      elapsedMs: 0,
+      elapsedSeconds: 0,
+      timerId: null,
+      readingTimerId: null,
+      readingStartedAt: 0,
+      readingRemainingMs: 0,
+      readingTotalMs: 0,
+      readingElapsedMs: 0,
+      autoScrollRafId: 0,
+      autoScrollNodes: [],
+      userScrolledQuestion: false,
+      flipDelayId: null,
+      cutinTimerId: null,
+    };
+
+    let activeCutinCleanup = null;
+
+    // -----------------------------------------------------------------------
+    // visualViewport sync (for native mobile browsers & keyboard handling)
+    // -----------------------------------------------------------------------
+    let mobileBaseViewportH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    let mobileVvRafId = null;
+    let mobileBurstUntil = 0;
+    let mobileBlurTimer = null;
+
+    function isNativeMobileViewport() {
+      return mode === 'mobile' && window.innerWidth <= 520;
+    }
+
+    function updateQuestionScrollFade() {
+      const scrollEl = $('quiz-q-scroll');
+      const wrapEl = $('quiz-q-box-wrap');
+      if (!scrollEl || !wrapEl) return;
+      const hasMore = (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) > 6;
+      wrapEl.classList.toggle('has-scroll-more', hasMore);
+    }
+
+    function applyVisualViewport() {
+      mobileVvRafId = null;
+      const vv = window.visualViewport;
+      const h = vv ? vv.height : window.innerHeight;
+      let t = vv ? vv.offsetTop : 0;
+      const isNativeMob = isNativeMobileViewport();
+      const inputEl = $('quiz-input');
+      const isInputFocused = !!(inputEl && document.activeElement === inputEl);
+
+      if (isNativeMob && !isInputFocused && h > mobileBaseViewportH) {
+        mobileBaseViewportH = h;
+      } else if (!isNativeMob) {
+        mobileBaseViewportH = h;
+      }
+
+      const keyboardOpen = isNativeMob && (
+        (mobileBaseViewportH - h > 110) ||
+        (window.innerHeight - h > 110)
+      );
+
+      if (!keyboardOpen && !isInputFocused && Math.abs(h - window.innerHeight) < 2) {
+        t = 0;
+      }
+
+      if (isNativeMob && (window.scrollY !== 0 || window.scrollX !== 0)) {
+        window.scrollTo(0, 0);
+      }
+
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--vvh', `${Math.round(h)}px`);
+      rootStyle.setProperty('--vvt', `${Math.round(t)}px`);
+      document.body.classList.toggle('quiz-kb-open', keyboardOpen);
+
+      updateQuestionScrollFade();
+      cardPhysics.renderCurrentPose();
+
+      if (performance.now() < mobileBurstUntil) {
+        mobileVvRafId = requestAnimationFrame(applyVisualViewport);
+      }
+    }
+
+    function syncVisualViewport() {
+      if (mobileVvRafId) return;
+      mobileVvRafId = requestAnimationFrame(applyVisualViewport);
+    }
+
+    function scheduleMobileViewportSettle() {
+      mobileBurstUntil = performance.now() + 450;
+      syncVisualViewport();
+    }
+
+    window.addEventListener('resize', syncVisualViewport);
+    window.addEventListener('orientationchange', () => {
+      mobileBaseViewportH = window.innerHeight;
+      scheduleMobileViewportSettle();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncVisualViewport);
+      window.visualViewport.addEventListener('scroll', syncVisualViewport);
+    }
+
+    // -----------------------------------------------------------------------
+    // Accessibility live announcements
+    // -----------------------------------------------------------------------
+    function announceLiveStatus(message) {
+      const live = $('quiz-live-status');
+      if (!live) return;
+      live.textContent = '';
+      requestAnimationFrame(() => {
+        live.textContent = message;
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Deck & HUD rendering
+    // -----------------------------------------------------------------------
+    function buildDeck(overrideCount = null, allowedDifficulties = null) {
+      const pool = getFilteredQuestions(allowedDifficulties);
+      if (pool.length === 0) return [];
+      const stageMeta = getStageMeta(currentStageId);
+      const defaultCount = stageMeta.questionCount || 10;
+      const targetCount = Math.max(1, Number(overrideCount) || defaultCount);
+      const deck = shuffle(pool);
+      while (deck.length < targetCount) {
+        deck.push(...shuffle(pool));
+      }
+      return deck.slice(0, targetCount);
+    }
+
+    function applyPlayModeUI() {
+      stageEl.classList.toggle('is-lounge-play', session.isLounge);
+      stageEl.classList.toggle('is-endless-play', session.isEndless);
+      stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
+      const loungePill = $('hud-lounge-pill');
+      if (loungePill) {
+        loungePill.classList.toggle('hidden', !session.isLounge);
+        if (session.isLounge) {
+          loungePill.textContent = mode === 'mobile'
+            ? `♠ ${session.loungeDifficultyLabel}`
+            : `LOUNGE · ${session.loungeDifficultyLabel}`;
+          loungePill.setAttribute('aria-label', `ラウンジ ${session.loungeDifficultyLabel}`);
+        }
+      }
+      const passBtn = $('btn-pass-question');
+      if (passBtn) {
+        passBtn.setAttribute(
+          'aria-label',
+          session.isLounge ? 'この問題をパス' : 'この問題をパス（ライフを1消費）'
+        );
+      }
+    }
+
+    function currentQuestion() {
+      return session.deck[session.index % session.deck.length];
+    }
+
+    function updateProgressHUD() {
+      const total = session.deck.length;
+      const qText = $('quiz-progress-badge');
+      if (qText) {
+        qText.textContent = session.isEndless
+          ? `Q ${session.index + 1} / ∞`
+          : `Q ${session.index + 1} / ${total}`;
+      }
+
+      const dotsWrap = $('hud-progress-dots');
+      if (!dotsWrap || session.isEndless) return; // Mobile & Stage 5 Endless have no progress dots
+      dotsWrap.classList.toggle('is-many', total > 6);
+      dotsWrap.classList.toggle('is-very-many', total > 12);
+      dotsWrap.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'hud-dot';
+        if (i === session.index) {
+          dot.classList.add('is-current');
+        } else if (session.results[i] === 'correct') {
+          dot.classList.add('is-done-correct');
+        } else if (session.results[i] === 'wrong') {
+          dot.classList.add('is-done-wrong');
+        }
+        dotsWrap.appendChild(dot);
+      }
+    }
+
+    function updateTimerDisplay() {
+      const box = $('quiz-timer-box');
+      const timerEl = $('quiz-timer');
+      if (session.isLounge) {
+        const formatted = formatTime(session.elapsedSeconds);
+        if (timerEl) timerEl.textContent = formatted;
+        if (box) {
+          box.classList.remove('is-warning');
+          box.setAttribute('aria-label', `経過時間 ${formatted}`);
+        }
+        return;
+      }
+      const formatted = formatTime(session.remainingSeconds);
+      if (timerEl) timerEl.textContent = formatted;
+      const isCountingDown = session.active && !session.isFlipping && !session.isReading;
+      const warnThreshold = Math.min(5, Math.max(1, Math.floor(session.questionTimeLimit * 0.25)));
+      if (box) {
+        box.classList.toggle('is-warning', isCountingDown && session.remainingSeconds <= warnThreshold);
+        box.setAttribute(
+          'aria-label',
+          session.isReading
+            ? `問題読み上げ中 制限時間 ${formatted}`
+            : `この問題の残り時間 ${formatted}`
+        );
+      }
+      if (isCountingDown && session.remainingSeconds === warnThreshold) {
+        announceLiveStatus(`この問題の残り時間あと${session.remainingSeconds}秒です。`);
+      }
+    }
+
+    function renderHearts() {
+      const container = $('quiz-hearts');
+      if (!container) return;
+      const maxH = session.maxHearts || getMaxHearts();
+      container.setAttribute('aria-label', `残りライフ ${session.hearts} / ${maxH}`);
+      let html = '';
+      for (let i = 0; i < maxH; i++) {
+        const alive = i < session.hearts;
+        const cls = alive ? 'heart-icon is-alive' : 'heart-icon is-lost';
+        html += `<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24" fill="currentColor" stroke="${alive ? 'none' : 'rgba(235,75,80,0.65)'}" stroke-width="1.8"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+      }
+      container.innerHTML = html;
+    }
+
+    function renderAnswerCircles(answerStr, hintIdx = -1) {
+      const wrap = $('answer-slots-circles');
+      if (!wrap) return;
+      const chars = Array.from(String(answerStr || ''));
+      const len = chars.length;
+      const showHint = Boolean(gameSettings.oneCharHint && len > 0 && hintIdx >= 0 && hintIdx < len);
+      const hintChar = showHint ? chars[hintIdx] : '';
+
+      wrap.setAttribute(
+        'aria-label',
+        showHint ? `答えは${len}文字、${hintIdx + 1}文字目は「${hintChar}」` : `答えは${len}文字`
+      );
+      wrap.innerHTML = '';
+
+      if (len <= 14) {
+        for (let i = 0; i < len; i++) {
+          const c = document.createElement('span');
+          const isRevealed = showHint && i === hintIdx;
+          c.className = isRevealed ? 'answer-circle is-hint-revealed' : 'answer-circle';
+          c.setAttribute('aria-hidden', 'true');
+          if (isRevealed) c.textContent = hintChar;
+          wrap.appendChild(c);
+        }
+        return;
+      }
+
+      // Compact hint for long SCP titles (15+ chars) so the answer row never overflows
+      for (let i = 0; i < 6; i++) {
+        const c = document.createElement('span');
+        const isRevealed = showHint && i === hintIdx;
+        c.className = isRevealed ? 'answer-circle is-hint-revealed' : 'answer-circle';
+        c.setAttribute('aria-hidden', 'true');
+        if (isRevealed) c.textContent = hintChar;
+        wrap.appendChild(c);
+      }
+      const badge = document.createElement('span');
+      badge.className = 'answer-slots-count';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = showHint && hintIdx >= 6
+        ? `…（全${len}文字・${hintIdx + 1}文字目「${hintChar}」）`
+        : `…（全${len}文字）`;
+      wrap.appendChild(badge);
+    }
+
+    // -----------------------------------------------------------------------
+    // Typewriter 1-character typography reveal
+    // -----------------------------------------------------------------------
+    function clearQuestionText() {
+      stopQuestionAutoScroll();
+      const container = $('quiz-question-text');
+      if (!container) return;
+      container.classList.remove('is-instant');
+      container.textContent = '';
+    }
+
+    function renderTypewriter(text) {
+      stopQuestionAutoScroll();
+      const container = $('quiz-question-text');
+      if (!container) return;
+      const raw = String(text || '');
+      const chars = Array.from(raw);
+      container.classList.remove('is-instant');
+      container.textContent = '';
+
+      const fragment = document.createDocumentFragment();
+      chars.forEach((ch) => {
+        if (ch === '\n') {
+          fragment.appendChild(document.createElement('br'));
+          return;
+        }
+        const span = document.createElement('span');
+        span.className = 'tw-char';
+        span.textContent = ch;
+        fragment.appendChild(span);
+      });
+
+      container.appendChild(fragment);
+
+      const children = [...container.children];
+      if (!supportsSiblingIndex) {
+        children.forEach((el, index) => {
+          el.style.setProperty('--sibling-index', index + 1);
+        });
+      }
+
+      session.autoScrollNodes = children;
+      session.userScrolledQuestion = false;
+
+      const qScroll = $('quiz-q-scroll');
+      if (qScroll) qScroll.scrollTop = 0;
+      requestAnimationFrame(updateQuestionScrollFade);
+    }
+
+    function stopQuestionAutoScroll() {
+      if (session.autoScrollRafId) {
+        cancelAnimationFrame(session.autoScrollRafId);
+        session.autoScrollRafId = 0;
+      }
+    }
+
+    function startQuestionAutoScroll() {
+      stopQuestionAutoScroll();
+      const qScroll = $('quiz-q-scroll');
+      const nodes = session.autoScrollNodes;
+      if (!qScroll || !nodes || nodes.length === 0) return;
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let lastTickTs = performance.now();
+
+      const step = (now) => {
+        session.autoScrollRafId = 0;
+        if (!session.active || session.isPaused || session.isTransitioning || session.isFlipping) {
+          return;
+        }
+        const dt = Math.max(0, Math.min(100, now - lastTickTs));
+        lastTickTs = now;
+        session.readingElapsedMs += dt;
+
+        if (!session.userScrolledQuestion) {
+          const idx = Math.min(nodes.length - 1, Math.floor(session.readingElapsedMs / TYPEWRITER_STAGGER_MS));
+          let targetEl = nodes[idx];
+          if (targetEl && targetEl.tagName === 'BR') {
+            targetEl = nodes[Math.min(nodes.length - 1, idx + 1)] || nodes[Math.max(0, idx - 1)];
+          }
+          if (targetEl) {
+            const scrollRect = qScroll.getBoundingClientRect();
+            const elRect = targetEl.getBoundingClientRect();
+            const padBottom = Math.max(8, elRect.height * 0.42);
+            const overflow = (elRect.bottom + padBottom) - scrollRect.bottom;
+            if (overflow > 0) {
+              const maxTop = Math.max(0, qScroll.scrollHeight - qScroll.clientHeight);
+              const desiredTop = Math.min(maxTop, qScroll.scrollTop + overflow);
+              if (reducedMotion || Math.abs(desiredTop - qScroll.scrollTop) < 0.8) {
+                qScroll.scrollTop = desiredTop;
+              } else {
+                qScroll.scrollTop += (desiredTop - qScroll.scrollTop) * 0.28;
+              }
+              updateQuestionScrollFade();
+            }
+          }
+        }
+
+        // Keep chasing smooth scroll until reading finishes + brief settle buffer
+        if (session.readingElapsedMs < session.readingTotalMs + 320 && !session.userScrolledQuestion) {
+          session.autoScrollRafId = requestAnimationFrame(step);
+        } else {
+          updateQuestionScrollFade();
+        }
+      };
+
+      session.autoScrollRafId = requestAnimationFrame(step);
+    }
+
+    function revealFullQuestionImmediately() {
+      const container = $('quiz-question-text');
+      if (!container || cardPhysics.state !== 'front') return;
+      stopQuestionAutoScroll();
+      container.classList.add('is-instant');
+      if (session.isReading && session.active && !session.isPaused && !session.isTransitioning) {
+        finishQuestionReading();
+      }
+    }
+
+    function recordReadingElapsed() {
+      if (session.readingStartedAt > 0) {
+        const dt = Math.max(0, performance.now() - session.readingStartedAt);
+        session.readingStartedAt = 0;
+        session.readingRemainingMs = Math.max(0, session.readingRemainingMs - dt);
+        if (!session.isLounge) {
+          session.elapsedMs += dt;
+          session.elapsedSeconds = Math.floor(session.elapsedMs / 1000);
+        }
+      }
+    }
+
+    function cancelQuestionReading() {
+      clearTimeout(session.readingTimerId);
+      session.readingTimerId = null;
+      stopQuestionAutoScroll();
+      recordReadingElapsed();
+      session.isReading = false;
+      session.readingRemainingMs = 0;
+      session.readingTotalMs = 0;
+      session.readingElapsedMs = 0;
+      stageEl.classList.remove('is-paused');
+    }
+
+    function pauseQuestionReading() {
+      stageEl.classList.add('is-paused');
+      stopQuestionAutoScroll();
+      if (!session.isReading) return;
+      clearTimeout(session.readingTimerId);
+      session.readingTimerId = null;
+      recordReadingElapsed();
+    }
+
+    function resumeQuestionReading() {
+      stageEl.classList.remove('is-paused');
+      if (!session.active || session.isTransitioning || session.isPaused) return;
+      if (session.readingElapsedMs < session.readingTotalMs + 320 && !session.userScrolledQuestion) {
+        startQuestionAutoScroll();
+      }
+      if (!session.isReading) return;
+      if (session.readingRemainingMs <= 0) {
+        finishQuestionReading();
+        return;
+      }
+      session.readingStartedAt = performance.now();
+      session.readingTimerId = setTimeout(finishQuestionReading, Math.ceil(session.readingRemainingMs));
+    }
+
+    function finishQuestionReading() {
+      if (!session.isReading) return;
+      clearTimeout(session.readingTimerId);
+      session.readingTimerId = null;
+      recordReadingElapsed();
+      session.isReading = false;
+      session.readingRemainingMs = 0;
+      if (!session.active || session.isTransitioning || session.isFlipping) return;
+      updateTimerDisplay();
+      if (!session.isLounge) {
+        startCountdownTimer();
+      }
+    }
+
+    function startQuestionReading(question) {
+      cancelQuestionReading();
+      renderTypewriter(question ? question.question : '');
+      const readMs = getQuestionReadDurationMs(question);
+      session.readingTotalMs = readMs;
+      session.readingElapsedMs = 0;
+      if (readMs > 0 && !session.isPaused) {
+        startQuestionAutoScroll();
+      }
+      if (session.isLounge) {
+        startCountdownTimer();
+        return;
+      }
+      if (readMs <= 0) {
+        session.isReading = false;
+        updateTimerDisplay();
+        startCountdownTimer();
+        return;
+      }
+      session.isReading = true;
+      session.readingRemainingMs = readMs;
+      updateTimerDisplay();
+      if (!session.isPaused) {
+        session.readingStartedAt = performance.now();
+        session.readingTimerId = setTimeout(finishQuestionReading, readMs);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Input validation & error feedback
+    // -----------------------------------------------------------------------
+    function updateInputErrorState(modeState) {
+      const input = $('quiz-input');
+      const errEl = $('quiz-input-error');
+      const slotEl = $('quiz-caption-slot');
+      const submitBtn = $('btn-submit-answer');
+      const state = modeState === true ? 'invalid' : (modeState === false || !modeState ? 'none' : modeState);
+
+      if (state === 'invalid') {
+        if (errEl) {
+          errEl.textContent = '使用できない文字が含まれています';
+          errEl.classList.remove('hidden');
+        }
+        if (slotEl) slotEl.classList.add('has-error');
+        if (input) {
+          input.classList.add('quiz-input-invalid');
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', 'quiz-input-error');
+        }
+        if (submitBtn) submitBtn.disabled = true;
+      } else if (state === 'empty') {
+        if (errEl) {
+          errEl.textContent = '答えを入力してください';
+          errEl.classList.remove('hidden');
+        }
+        if (slotEl) slotEl.classList.add('has-error');
+        if (input) {
+          input.classList.add('quiz-input-invalid');
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', 'quiz-input-error');
+        }
+        if (submitBtn) submitBtn.disabled = false;
+      } else {
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+        if (slotEl) slotEl.classList.remove('has-error');
+        if (input) {
+          input.classList.remove('quiz-input-invalid');
+          input.setAttribute('aria-invalid', 'false');
+          input.setAttribute('aria-describedby', 'quiz-input-caption');
+        }
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    function flashInputError() {
+      const input = $('quiz-input');
+      if (!input) return;
+      input.classList.remove('animate-shake');
+      void input.offsetWidth;
+      input.classList.add('animate-shake');
+      setTimeout(() => input.classList.remove('animate-shake'), 400);
+    }
+
+    // -----------------------------------------------------------------------
+    // Timer (Stage 1-5: per-question 5s/char countdown | Lounge: count-up)
+    // -----------------------------------------------------------------------
+    function startCountdownTimer() {
+      clearInterval(session.timerId);
+      session.timerId = setInterval(() => {
+        if (!session.active || session.isPaused || session.isTransitioning || session.isFlipping) return;
+        if (!session.isLounge && session.isReading) return;
+        session.elapsedMs += 1000;
+        session.elapsedSeconds = Math.floor(session.elapsedMs / 1000);
+        if (session.isLounge) {
+          updateTimerDisplay();
+          return;
+        }
+        session.remainingSeconds = Math.max(0, session.remainingSeconds - 1);
+        updateTimerDisplay();
+        if (session.remainingSeconds <= 0) {
+          clearInterval(session.timerId);
+          handleQuestionTimeout();
+        }
+      }, 1000);
+    }
+
+    function handleQuestionTimeout() {
+      if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
+      const passDlg = $('pass-confirm-modal');
+      if (passDlg && passDlg.open) passDlg.close();
+
+      const q = currentQuestion();
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+      if (mode === 'mobile' && input) input.blur();
+      if (input) input.disabled = true;
+      if (passBtn) passBtn.disabled = true;
+
+      session.answeredCount += 1;
+      session.streak = 0;
+      session.hearts -= 1;
+      session.results[session.index] = 'wrong';
+      if (q) {
+        persistQuizAnswerRecord({
+          question: q.question,
+          userAnswer: '時間切れ',
+          correctAnswer: q.answer,
+          isCorrect: false,
+          isEndless: session.isEndless,
+          answeredCount: session.answeredCount,
+        });
+        syncRecordsToHomeIframe();
+      }
+      renderHearts();
+      updateProgressHUD();
+      playSynthSfx('wrong', gameSettings.soundEnabled);
+
+      triggerCutin({
+        isCorrect: false,
+        sub: formatAnswerCutinSub(q),
+        isPass: false,
+        badgeText: 'TIME UP',
+        onDone: () => {
+          if (session.hearts <= 0) {
+            finishQuiz('timeup');
+          } else {
+            advanceQuestion();
+          }
+        },
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Transplanted Ink-Brush Cut-in Controller (Correct / Wrong / Pass)
+    // -----------------------------------------------------------------------
+    function forceCloseCutin() {
+      if (activeCutinCleanup) {
+        activeCutinCleanup();
+        activeCutinCleanup = null;
+      } else {
+        clearTimeout(session.cutinTimerId);
+        const ov = $('cutin-overlay');
+        if (ov) ov.classList.remove('active');
+        const vig = $('damage-vignette');
+        if (vig) vig.classList.remove('active');
+        session.isTransitioning = false;
+      }
+    }
+
+    function triggerCutin({ isCorrect, sub = '', isPass = false, badgeText = '', onDone }) {
+      const CutinEngine = window.PlayCutins && window.PlayCutins.CutinEngine;
+      if (!CutinEngine) {
+        if (onDone) onDone();
+        return;
+      }
+
+      forceCloseCutin();
+      session.isTransitioning = true;
+
+      const overlay = $('cutin-overlay');
+      const canvas = $('cutin-canvas');
+      const hud = $('cutin-meta-hud');
+      const badge = $('cutin-badge');
+      const subEl = $('cutin-sub');
+      const modeName = isCorrect ? 'correct' : 'wrong';
+      const plan = (CutinEngine.PLAN && CutinEngine.PLAN[modeName]) || { duration: 1.2, hudReveal: 0.35 };
+      const dur = typeof CutinEngine.getDuration === 'function' ? CutinEngine.getDuration(modeName) : plan.duration;
+      const hudReveal = typeof CutinEngine.getHudReveal === 'function' ? CutinEngine.getHudReveal(modeName) : plan.hudReveal;
+
+      if (hud) {
+        hud.classList.remove('visible', 'is-correct', 'is-wrong');
+        hud.style.opacity = '';
+        hud.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+      }
+      if (badge) {
+        if (badgeText) {
+          badge.textContent = badgeText;
+          badge.classList.remove('hidden', 'is-correct', 'is-wrong');
+          badge.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+        } else {
+          badge.textContent = '';
+          badge.classList.add('hidden');
+        }
+      }
+      if (subEl) subEl.textContent = sub ? `正解：${sub}` : '';
+
+      if (!isCorrect) {
+        const vig = $('damage-vignette');
+        if (vig) {
+          vig.classList.remove('active');
+          void vig.offsetWidth;
+          vig.classList.add('active');
+        }
+        const shakeTarget = $('play-ui-layer');
+        if (shakeTarget) {
+          shakeTarget.classList.remove('screen-shake-intense');
+          void shakeTarget.offsetWidth;
+          shakeTarget.classList.add('screen-shake-intense');
+          setTimeout(() => shakeTarget.classList.remove('screen-shake-intense'), 460);
+        }
+      }
+
+      announceLiveStatus(isCorrect ? `正解。${sub}` : `${isPass ? 'パス' : '不正解'}。正解は${sub}`);
+
+      overlay.classList.add('active');
+      overlay.focus({ preventScroll: true });
+
+      let closed = false;
+      let rafId = 0;
+      const startTime = performance.now();
+
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        cancelAnimationFrame(rafId);
+        clearTimeout(session.cutinTimerId);
+        overlay.removeEventListener('click', skipHandler);
+        document.removeEventListener('keydown', keyHandler);
+        overlay.classList.remove('active');
+        if (hud) {
+          hud.classList.remove('visible');
+          hud.style.opacity = '';
+        }
+        const vig = $('damage-vignette');
+        if (vig) vig.classList.remove('active');
+        const cctx = canvas.getContext('2d');
+        if (cctx) cctx.clearRect(0, 0, canvas.width, canvas.height);
+        session.isTransitioning = false;
+        activeCutinCleanup = null;
+      };
+
+      const finish = () => {
+        if (closed) return;
+        cleanup();
+        if (onDone) onDone();
+      };
+
+      const skipHandler = (e) => {
+        if (e) e.stopPropagation();
+        if (performance.now() - startTime < 140) return;
+        finish();
+      };
+
+      const keyHandler = (e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+          e.preventDefault();
+          skipHandler();
+        }
+      };
+
+      activeCutinCleanup = cleanup;
+      overlay.addEventListener('click', skipHandler);
+      document.addEventListener('keydown', keyHandler);
+
+      const step = (now) => {
+        if (closed) return;
+        const t = (now - startTime) / 1000;
+        if (t >= dur) {
+          finish();
+          return;
+        }
+        const { fade } = CutinEngine.renderFrame(canvas, modeName, t, false);
+        if (hud && (sub || badgeText)) {
+          if (t >= hudReveal) {
+            hud.classList.add('visible');
+            if (fade < 1) hud.style.opacity = fade.toFixed(3);
+          }
+        }
+        rafId = requestAnimationFrame(step);
+      };
+
+      CutinEngine.renderFrame(canvas, modeName, 0, false);
+      rafId = requestAnimationFrame(step);
+      session.cutinTimerId = setTimeout(finish, Math.ceil(dur * 1000) + 180);
+    }
+
+    // -----------------------------------------------------------------------
+    // Question Lifecycle: Face-down -> 0.500s physical flip -> Typewriter
+    // -----------------------------------------------------------------------
+    function triggerPreparedQuestionFlip(delayMs = 100) {
+      clearTimeout(session.flipDelayId);
+      const q = currentQuestion();
+      if (!session.active || !q) return;
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+
+      session.flipDelayId = setTimeout(() => {
+        session.flipDelayId = null;
+        if (!session.active) return;
+
+        playSynthSfx('flip', gameSettings.soundEnabled);
+        cardPhysics.flipToFront(() => {
+          session.isFlipping = false;
+          if (!session.active) return;
+
+          // Begin 1-character typewriter reading; Stage 1-4 countdown starts ONLY after reading finishes
+          startQuestionReading(q);
+
+          if (input) {
+            input.disabled = false;
+            if (mode === 'pc') {
+              input.focus({ preventScroll: true });
+            }
+          }
+          if (passBtn) passBtn.disabled = false;
+
+          syncVisualViewport();
+        });
+      }, delayMs);
+    }
+
+    function loadQuestion(flipDelayMs = 260, { deferFlip = false } = {}) {
+      clearTimeout(session.flipDelayId);
+      clearInterval(session.timerId);
+      cancelQuestionReading();
+      const q = currentQuestion();
+
+      if (!session.isLounge) {
+        session.questionTimeLimit = getQuestionTimeLimit(q);
+        session.remainingSeconds = session.questionTimeLimit;
+      }
+
+      session.hintCharIndex = pickFairHintCharIndex(q && q.answer);
+
+      updateProgressHUD();
+      updateTimerDisplay();
+      renderHearts();
+      renderAnswerCircles(q.answer, session.hintCharIndex);
+      clearQuestionText();
+
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+      if (input) {
+        input.value = '';
+        input.disabled = true;
+      }
+      if (passBtn) passBtn.disabled = true;
+      updateInputErrorState('none');
+
+      // Start strictly face-down
+      session.isFlipping = true;
+      cardPhysics.setFaceDown();
+
+      // When opening via the 3.00s Theater Curtain, keep card face-down cleanly until curtains clear at 3.00s!
+      if (deferFlip) return;
+
+      // Brief anticipation pause so the ornate card back is unmistakably seen,
+      // then run the 0.500s physical flip simulation.
+      triggerPreparedQuestionFlip(flipDelayMs);
+    }
+
+    function startQuiz(initialDelayMs = 360, { keepCurtain = false, keepPlayCurtain = false, deferFlip = false } = {}) {
+      forceCloseCutin();
+      if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
+      if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
+      cancelQuestionReading();
+      clearInterval(session.timerId);
+      clearTimeout(session.flipDelayId);
+
+      // Close any open dialogs cleanly
+      ['pause-modal', 'pass-confirm-modal', 'quiz-end-modal'].forEach((id) => {
+        const d = $(id);
+        if (d && d.open) d.close();
+      });
+
+      gameSettings = loadGameSettings();
+      const stageMeta = getStageMeta(currentStageId);
+      const isStage5Endless = stageMeta.id === 5;
+      const targetCount = isStage5Endless
+        ? Math.min(50, Math.max(20, getQuestionBank().length))
+        : stageMeta.questionCount;
+      const maxH = getMaxHearts();
+      session.active = true;
+      session.isPaused = false;
+      session.isFlipping = false;
+      session.isReading = false;
+      session.isTransitioning = Boolean(keepPlayCurtain);
+      session.isLounge = false;
+      session.isEndless = isStage5Endless;
+      session.deck = buildDeck(targetCount, stageMeta.difficulties);
+      session.results = new Array(session.deck.length).fill(null);
+      session.index = 0;
+      session.answeredCount = 0;
+      session.correctCount = 0;
+      session.streak = 0;
+      session.maxHearts = maxH;
+      session.hearts = maxH;
+      session.questionTimeLimit = getQuestionTimeLimit(session.deck[0]);
+      session.remainingSeconds = session.questionTimeLimit;
+      session.elapsedMs = 0;
+      session.elapsedSeconds = 0;
+
+      setActiveStage(currentStageId);
+      if (window.SCPBgm) {
+        window.SCPBgm.setEnabled(gameSettings.soundEnabled);
+        if (typeof window.SCPBgm.setCalmPlayMusic === 'function') {
+          window.SCPBgm.setCalmPlayMusic(gameSettings.calmPlayMusic);
+        }
+        window.SCPBgm.setDucked(false);
+        window.SCPBgm.playForStage(currentStageId);
+      }
+      applyPlayModeUI();
+      updateTimerDisplay();
+      renderHearts();
+      loadQuestion(initialDelayMs, { deferFlip });
+    }
+
+    function startLoungeQuiz(loungeCfg = {}, initialDelayMs = 360, { keepCurtain = false, keepPlayCurtain = false, deferFlip = false } = {}) {
+      forceCloseCutin();
+      if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
+      if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
+      cancelQuestionReading();
+      clearInterval(session.timerId);
+      clearTimeout(session.flipDelayId);
+
+      ['pause-modal', 'pass-confirm-modal', 'quiz-end-modal'].forEach((id) => {
+        const d = $(id);
+        if (d && d.open) d.close();
+      });
+
+      gameSettings = loadGameSettings();
+      const normalized = normalizeLoungeConfig(loungeCfg);
+      session.active = true;
+      session.isPaused = false;
+      session.isFlipping = false;
+      session.isReading = false;
+      session.isTransitioning = Boolean(keepPlayCurtain);
+      session.isLounge = true;
+      session.isEndless = false;
+      session.loungeDifficulty = normalized.difficulty;
+      session.loungeDifficultyLabel = normalized.difficultyLabel;
+      session.loungeQuestionCount = normalized.questionCount;
+      session.deck = buildDeck(normalized.questionCount, LOUNGE_DIFF_FILTERS[normalized.difficulty]);
+      session.results = new Array(session.deck.length).fill(null);
+      session.index = 0;
+      session.answeredCount = 0;
+      session.correctCount = 0;
+      session.streak = 0;
+      session.hearts = 99;
+      session.remainingSeconds = 0;
+      session.elapsedMs = 0;
+      session.elapsedSeconds = 0;
+
+      if (window.SCPBgm) {
+        window.SCPBgm.setEnabled(gameSettings.soundEnabled);
+        if (typeof window.SCPBgm.setCalmPlayMusic === 'function') {
+          window.SCPBgm.setCalmPlayMusic(gameSettings.calmPlayMusic);
+        }
+        window.SCPBgm.setDucked(false);
+        window.SCPBgm.playForLounge(normalized.difficulty);
+      }
+      applyPlayModeUI();
+      updateTimerDisplay();
+      loadQuestion(initialDelayMs, { deferFlip });
+    }
+
+    function advanceQuestion() {
+      session.index += 1;
+      if (session.isEndless) {
+        // Stage 5 Endless: keep appending fresh shuffled questions from the full bank until hearts hit 0!
+        if (session.index >= session.deck.length) {
+          const more = shuffle(getQuestionBank()).slice(0, 50);
+          session.deck.push(...more);
+          session.results.push(...new Array(more.length).fill(null));
+        }
+        loadQuestion(180);
+        return;
+      }
+      if (session.index >= session.deck.length) {
+        finishQuiz('clear');
+        return;
+      }
+      loadQuestion(180);
+    }
+
+    function handleAnswerSubmit(rawInput, isPass = false) {
+      if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
+
+      const q = currentQuestion();
+      const normUser = isPass ? '' : normalizeAnswer(rawInput);
+
+      if (!isPass && !normUser) {
+        updateInputErrorState('empty');
+        flashInputError();
+        return;
+      }
+
+      const isCorrect = !isPass && matchesQuestionAnswer(rawInput, q);
+      cancelQuestionReading();
+      clearInterval(session.timerId);
+      session.answeredCount += 1;
+
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+      if (mode === 'mobile' && input) input.blur();
+      if (input) input.disabled = true;
+      if (passBtn) passBtn.disabled = true;
+
+      if (isCorrect) {
+        session.correctCount += 1;
+        session.streak += 1;
+        session.results[session.index] = 'correct';
+        persistQuizAnswerRecord({
+          question: q.question,
+          userAnswer: rawInput.trim(),
+          correctAnswer: q.answer,
+          isCorrect: true,
+          isEndless: session.isEndless,
+          answeredCount: session.answeredCount,
+        });
+        syncRecordsToHomeIframe();
+        updateProgressHUD();
+        playSynthSfx('correct', gameSettings.soundEnabled);
+
+        triggerCutin({
+          isCorrect: true,
+          sub: formatAnswerCutinSub(q),
+          badgeText: '',
+          onDone: () => advanceQuestion(),
+        });
+      } else {
+        session.streak = 0;
+        if (!session.isLounge) {
+          session.hearts -= 1;
+          renderHearts();
+        }
+        session.results[session.index] = 'wrong';
+        persistQuizAnswerRecord({
+          question: q.question,
+          userAnswer: isPass ? 'パス' : rawInput.trim(),
+          correctAnswer: q.answer,
+          isCorrect: false,
+          isEndless: session.isEndless,
+          answeredCount: session.answeredCount,
+        });
+        syncRecordsToHomeIframe();
+        updateProgressHUD();
+        playSynthSfx('wrong', gameSettings.soundEnabled);
+
+        triggerCutin({
+          isCorrect: false,
+          sub: formatAnswerCutinSub(q),
+          isPass,
+          badgeText: isPass ? 'PASS' : 'MISS',
+          onDone: () => {
+            if (!session.isLounge && session.hearts <= 0) {
+              finishQuiz('hearts');
+            } else {
+              advanceQuestion();
+            }
+          },
+        });
+      }
+    }
+
+    function finishQuiz(reason) {
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+      if (input) {
+        input.blur();
+        input.disabled = true;
+      }
+      if (passBtn) passBtn.disabled = true;
+
+      session.active = false;
+      session.isTransitioning = true;
+      cancelQuestionReading();
+      clearInterval(session.timerId);
+      clearTimeout(session.cutinTimerId);
+      clearTimeout(session.flipDelayId);
+
+      // Unlock next stage immediately upon clear (Stage 1->2, 2->3, 3->4, 4->5)
+      const stageMetaAtWin = !session.isLounge ? getStageMeta(currentStageId) : null;
+      const isFirstStage4Clear = Boolean(
+        stageMetaAtWin
+        && stageMetaAtWin.id === 4
+        && reason === 'clear'
+        && !isStage5Unlocked()
+      );
+      if (stageMetaAtWin && reason === 'clear') {
+        const nextUnlock = Math.max(loadMaxUnlockedStage(), Math.min(STAGES.length, stageMetaAtWin.id + 1));
+        saveMaxUnlockedStage(nextUnlock);
+        if (stageMetaAtWin.id >= 4) {
+          setStage5Unlocked(true);
+        }
+        syncProgressToHomeIframe();
+      }
+
+      const launchResultTransition = () => {
+        if (resultTransition) {
+          if (session.isLounge) {
+            // Lounge has NO win/lose — skip WIN/LOSE and go directly into Lounge Result printing transition!
+            const recordKey = getLoungeRecordKey(session.loungeDifficulty, session.deck.length);
+            const isNewBest = evaluateAndSaveBestRecord(
+              recordKey,
+              session.correctCount,
+              session.elapsedSeconds,
+              true
+            );
+            resultTransition.playDetailDirect({
+              isLounge: true,
+              difficulty: session.loungeDifficulty,
+              difficultyLabel: session.loungeDifficultyLabel,
+              correctCount: session.correctCount,
+              totalCount: session.deck.length,
+              timeText: formatTime(session.elapsedSeconds),
+              isNewBest,
+              onComplete: () => {
+                session.isTransitioning = false;
+              },
+            });
+            return;
+          }
+
+          const meta = getStageMeta(currentStageId);
+
+          // First-time Stage 4 clear: Stage 5 is ALREADY persisted unlocked at victory;
+          // fade out -> fade in to Stage 5 unlock cinematic -> fade to Stage 4 WIN screen!
+          if (isFirstStage4Clear) {
+            triggerStage5UnlockCinematic({
+              withFinishCutin: false,
+              stage4WinPayload: {
+                stageId: 4,
+                stageLabel: meta.label,
+                stageName: meta.name,
+                correctCount: session.correctCount,
+                totalCount: session.deck.length,
+                scoreText: `${session.correctCount} / ${session.deck.length}`,
+                heartsLeft: session.hearts,
+                maxHearts: session.maxHearts || getMaxHearts(),
+                timeText: formatTime(session.elapsedSeconds),
+                isNewBest: true,
+              },
+            });
+            return;
+          }
+
+          if (meta.id === 5) {
+            // Stage 5 Endless unifies WIN/LOSE into the Joker-King FINISH! screen!
+            const totalAnswered = Math.max(1, session.answeredCount || session.deck.length);
+            const isNewBest = evaluateAndSaveBestRecord(
+              'stage:5',
+              session.correctCount,
+              session.elapsedSeconds,
+              true
+            );
+            resultTransition.play({
+              outcome: 'finish',
+              stageId: 5,
+              stageLabel: meta.label,
+              stageName: meta.name,
+              correctCount: session.correctCount,
+              totalCount: totalAnswered,
+              scoreText: `${session.correctCount} / ${totalAnswered}`,
+              heartsLeft: session.hearts,
+              maxHearts: session.maxHearts || getMaxHearts(),
+              timeText: formatTime(session.elapsedSeconds),
+              isNewBest,
+              autoAdvanceToDetail: false,
+              onComplete: () => {
+                session.isTransitioning = false;
+              },
+            });
+            return;
+          }
+
+          const outcome = reason === 'clear' ? 'win' : 'lose';
+          const isNewBestStage = outcome === 'win'
+            ? evaluateAndSaveBestRecord(
+                `stage:${meta.id}`,
+                session.correctCount,
+                session.elapsedSeconds,
+                true
+              )
+            : false;
+          resultTransition.play({
+            outcome,
+            stageId: meta.id,
+            stageLabel: meta.label,
+            stageName: meta.name,
+            correctCount: session.correctCount,
+            totalCount: session.deck.length,
+            scoreText: `${session.correctCount} / ${session.deck.length}`,
+            heartsLeft: session.hearts,
+            maxHearts: session.maxHearts || getMaxHearts(),
+            timeText: formatTime(session.elapsedSeconds),
+            isNewBest: isNewBestStage,
+            autoAdvanceToDetail: false,
+            onComplete: () => {
+              session.isTransitioning = false;
+            },
+          });
+          return;
+        }
+
+        session.isTransitioning = false;
+        const titleEl = $('quiz-end-title');
+        if (titleEl) {
+          titleEl.classList.remove('is-danger');
+          if (reason === 'clear') {
+            titleEl.textContent = 'クリア！';
+          } else if (reason === 'timeup') {
+            titleEl.textContent = 'タイムアップ';
+            titleEl.classList.add('is-danger');
+          } else {
+            titleEl.textContent = 'ライフ切れ';
+            titleEl.classList.add('is-danger');
+          }
+        }
+        const correctEl = $('quiz-end-correct');
+        const timeEl = $('quiz-end-time');
+        if (correctEl) correctEl.textContent = `${session.correctCount} / ${session.deck.length}`;
+        if (timeEl) timeEl.textContent = formatTime(session.elapsedSeconds);
+
+        const endDialog = $('quiz-end-modal');
+        if (endDialog && !endDialog.open) {
+          endDialog.showModal();
+        }
+      };
+
+      if (window.PlayCutins && typeof window.PlayCutins.playFinishCutin === 'function') {
+        playSynthSfx('finish', gameSettings.soundEnabled);
+        window.PlayCutins.playFinishCutin(launchResultTransition);
+      } else {
+        launchResultTransition();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Native <dialog> Modals (Pause, Pass-Confirm at 1 Heart, End Result)
+    // -----------------------------------------------------------------------
+    function openPauseModal() {
+      if (!session.active || session.isTransitioning || session.isPaused) return;
+      const dlg = $('pause-modal');
+      if (!dlg || dlg.open) return;
+      session.isPaused = true;
+      pauseQuestionReading();
+      if (window.SCPBgm) window.SCPBgm.setDucked(true);
+      dlg.showModal();
+    }
+
+    function openPassConfirmModal() {
+      if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
+      const dlg = $('pass-confirm-modal');
+      if (!dlg || dlg.open) return;
+      session.isPaused = true;
+      pauseQuestionReading();
+      if (window.SCPBgm) window.SCPBgm.setDucked(true);
+      dlg.showModal();
+    }
+
+    function bindDialogs() {
+      const pauseDlg = $('pause-modal');
+      if (pauseDlg) {
+        pauseDlg.addEventListener('close', () => {
+          const action = pauseDlg.returnValue;
+          pauseDlg.returnValue = '';
+          session.isPaused = false;
+          if (window.SCPBgm) window.SCPBgm.setDucked(false);
+          if (action === 'abort') {
+            forceCloseCutin();
+            if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
+            cancelQuestionReading();
+            clearInterval(session.timerId);
+            clearTimeout(session.flipDelayId);
+            session.active = false;
+            session.isTransitioning = true;
+            const inp = $('quiz-input');
+            const passBtn = $('btn-pass-question');
+            if (inp) { inp.blur(); inp.disabled = true; }
+            if (passBtn) passBtn.disabled = true;
+            if (resultTransition) {
+              resultTransition.transitionFadeToHome({
+                onComplete: () => {
+                  session.isTransitioning = false;
+                },
+              });
+            }
+          } else {
+            resumeQuestionReading();
+            if (mode === 'pc' && session.active && !session.isFlipping) {
+              const inp = $('quiz-input');
+              if (inp && !inp.disabled) inp.focus({ preventScroll: true });
+            }
+          }
+        });
+
+        const resumeBtn = $('btn-pause-resume');
+        if (resumeBtn) resumeBtn.addEventListener('click', () => closeTopLayerDialog(pauseDlg, 'resume'));
+        const restartBtn = $('btn-pause-restart');
+        if (restartBtn) restartBtn.addEventListener('click', () => closeTopLayerDialog(pauseDlg, 'abort'));
+      }
+
+      const passDlg = $('pass-confirm-modal');
+      if (passDlg) {
+        passDlg.addEventListener('close', () => {
+          const action = passDlg.returnValue;
+          passDlg.returnValue = '';
+          session.isPaused = false;
+          if (action === 'confirm') {
+            handleAnswerSubmit('', true);
+          } else {
+            resumeQuestionReading();
+          }
+        });
+
+        const cancelBtn = $('btn-pass-cancel');
+        if (cancelBtn) cancelBtn.addEventListener('click', () => closeTopLayerDialog(passDlg, 'cancel'));
+        const confirmBtn = $('btn-pass-confirm');
+        if (confirmBtn) confirmBtn.addEventListener('click', () => closeTopLayerDialog(passDlg, 'confirm'));
+      }
+
+      const endDlg = $('quiz-end-modal');
+      if (endDlg) {
+        endDlg.addEventListener('close', () => {
+          const action = endDlg.returnValue;
+          endDlg.returnValue = '';
+          if (action === 'replay' || action === '') {
+            startQuiz(320);
+          }
+        });
+        const replayBtn = $('btn-quiz-replay');
+        if (replayBtn) replayBtn.addEventListener('click', () => closeTopLayerDialog(endDlg, 'replay'));
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Core Event Bindings (Input, IME-safe Enter, Mobile blur/scroll, Buttons)
+    // -----------------------------------------------------------------------
+    function bindCoreEvents() {
+      const qScroll = $('quiz-q-scroll');
+      if (qScroll) {
+        qScroll.addEventListener('scroll', updateQuestionScrollFade, { passive: true });
+        qScroll.addEventListener('wheel', () => {
+          session.userScrolledQuestion = true;
+        }, { passive: true });
+        qScroll.addEventListener('touchmove', () => {
+          session.userScrolledQuestion = true;
+        }, { passive: true });
+      }
+
+      // Lock scroll & zoom on Play screen: ONLY #quiz-q-scroll may scroll; pinch/ctrl zoom disabled everywhere
+      document.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          return;
+        }
+        if (!e.target || !e.target.closest('#quiz-q-scroll')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      document.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+          return;
+        }
+        if (!e.target || !e.target.closest('#quiz-q-scroll')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+        document.addEventListener(evtName, (e) => {
+          e.preventDefault();
+        }, { passive: false });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_', '0'].includes(e.key)) {
+          e.preventDefault();
+        }
+      });
+
+      // Clicking/tapping the card while typewriter is revealing finishes it instantly
+      const cardSlot = $('card-slot');
+      if (cardSlot) {
+        cardSlot.addEventListener('click', () => {
+          revealFullQuestionImmediately();
+        });
+      }
+
+      const input = $('quiz-input');
+      if (input) {
+        input.addEventListener('focus', () => {
+          if (mobileBlurTimer) {
+            clearTimeout(mobileBlurTimer);
+            mobileBlurTimer = null;
+          }
+          if (isNativeMobileViewport()) scheduleMobileViewportSettle();
+        });
+
+        input.addEventListener('blur', () => {
+          if (isNativeMobileViewport()) {
+            if (mobileBlurTimer) clearTimeout(mobileBlurTimer);
+            mobileBlurTimer = setTimeout(() => {
+              mobileBlurTimer = null;
+              scheduleMobileViewportSettle();
+            }, 120);
+          }
+        });
+
+        // IME-safe Enter handling (Modern Web Guidance)
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) {
+            e.preventDefault();
+          }
+        });
+
+        input.addEventListener('compositionend', () => {
+          const invalid = hasInvalidChars(input.value);
+          updateInputErrorState(invalid ? 'invalid' : 'none');
+          if (invalid) flashInputError();
+        });
+
+        input.addEventListener('input', () => {
+          const invalid = hasInvalidChars(input.value);
+          updateInputErrorState(invalid ? 'invalid' : 'none');
+        });
+      }
+
+      // Mobile submit button: prevent blur before click fires
+      const submitBtn = $('btn-submit-answer');
+      if (submitBtn) {
+        submitBtn.addEventListener('mousedown', (e) => {
+          if (mode === 'mobile') e.preventDefault();
+        });
+      }
+
+      const form = $('quiz-form');
+      if (form && input) {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (hasInvalidChars(input.value)) {
+            updateInputErrorState('invalid');
+            flashInputError();
+            return;
+          }
+          handleAnswerSubmit(input.value, false);
+        });
+      }
+
+      const passBtn = $('btn-pass-question');
+      if (passBtn) {
+        passBtn.addEventListener('click', () => {
+          if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
+          if (!session.isLounge && session.hearts === 1) {
+            openPassConfirmModal();
+          } else {
+            handleAnswerSubmit('', true);
+          }
+        });
+      }
+
+      const pauseBtn = $('btn-pause-quiz');
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', openPauseModal);
+      }
+
+      // Auto-pause when tab becomes hidden
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && session.active && !session.isPaused && !session.isTransitioning) {
+          openPauseModal();
+        }
+      });
+    }
+
+    // Interactive Live-Demo Tutorial Controller (Non-interactive stage demos + spotlight cutout)
+    const playDemoHooks = {
+      enterDemoPlay: (demoQ) => {
+        forceCloseCutin();
+        if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
+        cancelQuestionReading();
+        clearInterval(session.timerId);
+        clearTimeout(session.flipDelayId);
+        session.active = false;
+        session.isPaused = false;
+        session.isFlipping = false;
+        session.isTransitioning = false;
+        session.isLounge = false;
+        session.isEndless = false;
+        session.deck = Array.from({ length: 10 }, () => demoQ);
+        session.results = new Array(10).fill(null);
+        session.index = 0;
+        session.maxHearts = MAX_HEARTS;
+        session.hearts = MAX_HEARTS;
+        session.questionTimeLimit = getQuestionTimeLimit(demoQ);
+        session.remainingSeconds = session.questionTimeLimit;
+        session.hintCharIndex = -1;
+
+        setActiveStage(1);
+        applyPlayModeUI();
+        updateProgressHUD();
+        updateTimerDisplay();
+        renderHearts();
+        renderAnswerCircles(demoQ.answer, -1);
+        clearQuestionText();
+
+        const inp = $('quiz-input');
+        const passBtn = $('btn-pass-question');
+        if (inp) {
+          inp.value = '';
+          inp.disabled = true;
+        }
+        if (passBtn) passBtn.disabled = true;
+        updateInputErrorState('none');
+        cardPhysics.setFaceDown();
+      },
+      demoCardFlip: (demoQ) => {
+        clearQuestionText();
+        cardPhysics.setFaceDown();
+        session.flipDelayId = setTimeout(() => {
+          session.flipDelayId = null;
+          cardPhysics.flipToFront(() => {
+            renderTypewriter(demoQ.question);
+          });
+        }, 220);
+      },
+      demoShowFullQuestion: (demoQ) => {
+        clearTimeout(session.flipDelayId);
+        cardPhysics.setFaceUp();
+        const container = $('quiz-question-text');
+        if (!container || !container.textContent) {
+          renderTypewriter(demoQ.question);
+        }
+        if (container) container.classList.add('is-instant');
+      },
+      demoSetTimer: (sec, limit) => {
+        session.questionTimeLimit = limit || 4;
+        session.remainingSeconds = sec;
+        const box = $('quiz-timer-box');
+        const timerEl = $('quiz-timer');
+        const formatted = formatTime(sec);
+        if (timerEl) timerEl.textContent = formatted;
+        if (box) {
+          box.classList.toggle('is-warning', sec <= 1);
+          box.setAttribute('aria-label', `この問題の残り時間 ${formatted}`);
+        }
+      },
+      demoSetInput: (val) => {
+        const inp = $('quiz-input');
+        if (inp) inp.value = String(val || '');
+      },
+      demoTriggerCorrect: (ans) => {
+        triggerCutin({
+          isCorrect: true,
+          sub: ans,
+          badgeText: '',
+        });
+      },
+      demoClearCutin: () => {
+        forceCloseCutin();
+      },
+      exitDemoPlay: () => {
+        forceCloseCutin();
+        cancelQuestionReading();
+        clearInterval(session.timerId);
+        clearTimeout(session.flipDelayId);
+        const inp = $('quiz-input');
+        if (inp) inp.value = '';
+      },
+    };
+
+    function syncSettingsToHomeIframe() {
+      if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
+        try {
+          resultTransition.homeIframe.contentWindow.postMessage(
+            { type: 'scp-sync-settings', settings: { ...gameSettings } },
+            '*'
+          );
+        } catch (_) {}
+      }
+    }
+
+    function syncProgressToHomeIframe() {
+      if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
+        try {
+          resultTransition.homeIframe.contentWindow.postMessage(
+            {
+              type: 'scp-sync-progress',
+              maxUnlockedStage: loadMaxUnlockedStage(),
+              stage5Unlocked: isStage5Unlocked(),
+            },
+            '*'
+          );
+        } catch (_) {}
+      }
+    }
+
+    function syncRecordsToHomeIframe() {
+      if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
+        try {
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-sync-records' }, '*');
+        } catch (_) {}
+      }
+    }
+
+    if (resultTransition && resultTransition.homeIframe) {
+      resultTransition.homeIframe.addEventListener('load', () => {
+        syncSettingsToHomeIframe();
+        syncProgressToHomeIframe();
+        syncRecordsToHomeIframe();
+      });
+    }
+
+    const tutorial = window.QuizTutorial
+      ? new window.QuizTutorial({
+          containerEl: stageEl.parentElement,
+          device: mode,
+          resultTransition,
+          playDemoHooks,
+        })
+      : null;
+
+    let pendingFirstHomePrompt = null;
+
+    const introFlow = window.IntroFlowController
+      ? new window.IntroFlowController({
+          containerEl: stageEl.parentElement,
+          device: mode,
+          onApplySoundChoice: (soundOn) => {
+            applyGameSettings({ ...gameSettings, soundEnabled: Boolean(soundOn) });
+            syncSettingsToHomeIframe();
+          },
+          onEnterHome: ({ phase }) => {
+            if (phase === 'midpoint') {
+              if (resultTransition) {
+                resultTransition.showHomeImmediate(currentStageId);
+                syncSettingsToHomeIframe();
+              }
+            } else if (phase === 'complete') {
+              if (typeof pendingFirstHomePrompt === 'function') {
+                pendingFirstHomePrompt();
+              }
+            }
+          },
+        })
+      : null;
+
+    // Boot
+    bindDialogs();
+    bindCoreEvents();
+
+    if (window.PlayCutins) {
+      window.PlayCutins.hydrateFinishCutinImages();
+      if (window.PlayCutins.CutinEngine && typeof window.PlayCutins.CutinEngine.prewarm === 'function') {
+        if (window.requestIdleCallback) {
+          window.requestIdleCallback(() => window.PlayCutins.CutinEngine.prewarm());
+        } else {
+          setTimeout(() => window.PlayCutins.CutinEngine.prewarm(), 300);
+        }
+      }
+    }
+
+    // Receive settings updates, device switch requests, Tutorial, Lounge, and PLAY clicks from embedded Home Screen
+    const handlePlayLaunchRequest = (launchGame) => {
+      if (tutorial && !tutorial.hasSeen('play')) {
+        tutorial.promptTutorialConfirm('play').then((accepted) => {
+          tutorial.markSeen('play');
+          if (accepted) {
+            tutorial.open({
+              mode: 'play',
+              onPlayConfirm: launchGame,
+            });
+          } else {
+            launchGame();
+          }
+        });
+        return;
+      }
+      launchGame();
+    };
+
+    // Stage 5 First-Unlock Cinematic Coordinator (Stage 4 Victory -> Immediate Unlock Persistence ->
+    // FINISH -> Fade Out -> Fade In WARNING! + 10s Boss Unlock -> Fade to Stage 4 WIN Screen!)
+    let isStage5UnlockAnimating = false;
+    let stage5UnlockFallbackTimer = 0;
+    let stage5UnlockCompleteCb = null;
+    let pendingStage4WinPayload = null;
+
+    function buildDefaultStage4WinPayload() {
+      const meta = getStageMeta(4);
+      const total = meta.questionCount || 15;
+      return {
+        stageId: 4,
+        stageLabel: meta.label,
+        stageName: meta.name,
+        correctCount: total,
+        totalCount: total,
+        scoreText: `${total} / ${total}`,
+        heartsLeft: getMaxHearts(),
+        maxHearts: getMaxHearts(),
+        timeText: '01:20',
+        isNewBest: true,
+      };
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!isStage5UnlockAnimating) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+
+    function finishStage5UnlockLock() {
+      if (!isStage5UnlockAnimating) return;
+      isStage5UnlockAnimating = false;
+      clearTimeout(stage5UnlockFallbackTimer);
+      stage5UnlockFallbackTimer = 0;
+      setStage5Unlocked(true);
+      if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
+        try {
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-set-stage5-visible', visible: true }, '*');
+        } catch (_) {}
+      }
+      if (resultTransition && resultTransition.homeLayerEl) {
+        resultTransition.homeLayerEl.inert = false;
+      }
+
+      const winPayload = pendingStage4WinPayload;
+      pendingStage4WinPayload = null;
+      const cb = stage5UnlockCompleteCb;
+      stage5UnlockCompleteCb = null;
+
+      // Transition smoothly via dark fade into Stage 4's WIN screen!
+      if (winPayload && resultTransition && typeof resultTransition.transitionFadeToWin === 'function') {
+        setActiveStage(4);
+        resultTransition.transitionFadeToWin({
+          ...winPayload,
+          onComplete: () => {
+            session.isTransitioning = false;
+            if (typeof cb === 'function') cb();
+          },
+        });
+        return;
+      }
+
+      session.isTransitioning = false;
+      if (window.SCPBgm) {
+        window.SCPBgm.setDucked(false);
+        window.SCPBgm.play('home', { fadeMs: 650 });
+      }
+      if (typeof cb === 'function') cb();
+    }
+
+    function triggerStage5UnlockCinematic({
+      withFinishCutin = false,
+      stage4WinPayload = null,
+      transitionToStage4Win = true,
+      onComplete,
+    } = {}) {
+      // Always persist Stage 5 unlock immediately before starting the visual sequence!
+      setStage5Unlocked(true);
+
+      const resolvedWinPayload = transitionToStage4Win
+        ? (stage4WinPayload || buildDefaultStage4WinPayload())
+        : null;
+
+      if (!resultTransition) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      forceCloseCutin();
+      cancelQuestionReading();
+      clearInterval(session.timerId);
+      clearTimeout(session.flipDelayId);
+      session.active = false;
+      session.isTransitioning = true;
+      isStage5UnlockAnimating = true;
+      pendingStage4WinPayload = resolvedWinPayload;
+      stage5UnlockCompleteCb = typeof onComplete === 'function' ? onComplete : null;
+
+      const input = $('quiz-input');
+      const passBtn = $('btn-pass-question');
+      if (input) { input.blur(); input.disabled = true; }
+      if (passBtn) passBtn.disabled = true;
+
+      const beginFadeToUnlockHome = () => {
+        // Guard against missing/broken iframe: still recover cleanly to Stage 4 WIN with Stage 5 unlocked!
+        const iframeWin = resultTransition.homeIframe && resultTransition.homeIframe.contentWindow;
+        if (!iframeWin) {
+          finishStage5UnlockLock();
+          return;
+        }
+        if (resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = true;
+        try {
+          resultTransition.runCurtainFade(
+            () => {
+              // While obscured by dark curtain: switch directly to Home (Stage 1, Stage 5 visually hidden for reveal)
+              resultTransition.showHomeImmediate(1);
+              if (window.SCPBgm) {
+                window.SCPBgm.setDucked(false);
+                window.SCPBgm.play('warning', { restart: true, fadeMs: 260 });
+              }
+              if (resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = true;
+              try {
+                iframeWin.postMessage({ type: 'scp-stage5-unlock-prepare' }, '*');
+              } catch (_) {
+                finishStage5UnlockLock();
+              }
+            },
+            () => {
+              if (!isStage5UnlockAnimating) return;
+              // Fade-in complete -> launch WARNING! pre-roll + 10.0s 13-frame Boss Unlock VFX sequence!
+              try {
+                iframeWin.postMessage({ type: 'scp-stage5-unlock-run' }, '*');
+              } catch (_) {
+                finishStage5UnlockLock();
+                return;
+              }
+              clearTimeout(stage5UnlockFallbackTimer);
+              stage5UnlockFallbackTimer = setTimeout(finishStage5UnlockLock, 15000);
+            }
+          );
+        } catch (_) {
+          finishStage5UnlockLock();
+        }
+      };
+
+      if (withFinishCutin && window.PlayCutins && typeof window.PlayCutins.playFinishCutin === 'function') {
+        playSynthSfx('finish', gameSettings.soundEnabled);
+        window.PlayCutins.playFinishCutin(beginFadeToUnlockHome);
+      } else {
+        beginFadeToUnlockHome();
+      }
+    }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data) return;
+      if (e.data.type === 'scp-audio-unlock') {
+        if (window.SCPBgm) window.SCPBgm.unlock();
+        return;
+      }
+      if (e.data.type === 'scp-bgm-play') {
+        if (window.SCPBgm && e.data.track) window.SCPBgm.play(e.data.track, e.data.opts || {});
+        return;
+      }
+      if (e.data.type === 'scp-bgm-stop') {
+        if (window.SCPBgm) window.SCPBgm.stop(e.data.fadeMs);
+        return;
+      }
+      if (e.data.type === 'scp-stage5-unlock-phase') {
+        if (typeof window.onStage5UnlockPhaseChange === 'function') {
+          try { window.onStage5UnlockPhaseChange(e.data.phase, e.data.time); } catch (_) {}
+        }
+        return;
+      }
+      if (e.data.type === 'scp-stage5-unlock-done') {
+        finishStage5UnlockLock();
+        return;
+      }
+      if (isStage5UnlockAnimating) return;
+      if (e.data.type === 'scp-settings-change') {
+        applyGameSettings(e.data.settings);
+        return;
+      }
+      if (e.data.type === 'scp-save-imported') {
+        if (e.data.settings) applyGameSettings(e.data.settings);
+        syncProgressToHomeIframe();
+        return;
+      }
+      if (e.data.type === 'scp-switch-device') {
+        const targetPage = e.data.target === 'pc' ? 'pc.html' : 'mobile.html';
+        window.location.href = targetPage;
+        return;
+      }
+      if (e.data.type === 'scp-start-tutorial') {
+        if (tutorial && (!resultTransition || resultTransition.state === 'home')) {
+          tutorial.open({ mode: 'full', fromTutorialButton: true });
+        }
+        return;
+      }
+      if (!resultTransition || resultTransition.state !== 'home') return;
+      if (e.data.type === 'scp-lounge-clicked') {
+        if (tutorial && !tutorial.hasSeen('lounge')) {
+          tutorial.promptTutorialConfirm('lounge').then((accepted) => {
+            tutorial.markSeen('lounge');
+            if (accepted) {
+              tutorial.open({ mode: 'lounge' });
+            } else {
+              tutorial.sendHomeCmd({ action: 'openLoungeFade' }, false);
+            }
+          });
+        } else if (tutorial) {
+          tutorial.sendHomeCmd({ action: 'openLoungeFade' }, false);
+        } else if (resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-show-lounge' }, '*');
+        }
+        return;
+      }
+      if (e.data.type === 'scp-play-stage') {
+        if (session.isTransitioning) return;
+        const meta = setActiveStage(e.data.stageId);
+        handlePlayLaunchRequest(() => {
+          if (session.isTransitioning) return;
+          session.isTransitioning = true;
+          resultTransition.transitionCurtainToPlay({
+            stageId: meta.id,
+            onComplete: () => {
+              session.isTransitioning = false;
+              triggerPreparedQuestionFlip(100);
+            },
+          });
+        });
+      } else if (e.data.type === 'scp-play-lounge') {
+        if (session.isTransitioning) return;
+        const loungeConfig = normalizeLoungeConfig(e.data);
+        handlePlayLaunchRequest(() => {
+          if (session.isTransitioning) return;
+          session.isTransitioning = true;
+          resultTransition.transitionCurtainToPlay({
+            loungeConfig,
+            onComplete: () => {
+              session.isTransitioning = false;
+              triggerPreparedQuestionFlip(100);
+            },
+          });
+        });
+      }
+    });
+
+    // Production Boot: Sound ON/OFF -> (1.0s Fade) -> Title -> (1.0s Fade) -> Home -> Play/Lounge
+    // Shared Result Card Links (?result=1&...) open directly to the shared Result Card!
+    syncVisualViewport();
+    const urlParams = new URLSearchParams(window.location.search);
+    const stageParam = parseInt(urlParams.get('stage') || '1', 10);
+    setActiveStage(Number.isFinite(stageParam) ? stageParam : 1);
+
+    const isSharedResultLink = urlParams.get('result') === '1';
+
+    const scheduleFirstHomeTutorialPrompt = () => {
+      if (!tutorial || tutorial.hasSeen('home')) return;
+      let triggered = false;
+      const triggerFirstHomePrompt = () => {
+        if (triggered || tutorial.isActive || tutorial.isPrompting) return;
+        if (!resultTransition || resultTransition.state !== 'home' || tutorial.hasSeen('home')) return;
+        triggered = true;
+        tutorial.promptTutorialConfirm('home').then((accepted) => {
+          tutorial.markSeen('home');
+          if (accepted) {
+            tutorial.open({ mode: 'home' });
+          }
+        });
+      };
+      if (resultTransition && resultTransition.homeIframe) {
+        let loaded = false;
+        try {
+          loaded = Boolean(
+            resultTransition.homeIframe.contentDocument &&
+            resultTransition.homeIframe.contentDocument.readyState === 'complete'
+          );
+        } catch (_) {}
+        if (loaded) {
+          setTimeout(triggerFirstHomePrompt, 160);
+        } else {
+          resultTransition.homeIframe.addEventListener('load', () => {
+            setTimeout(triggerFirstHomePrompt, 160);
+          }, { once: true });
+          setTimeout(triggerFirstHomePrompt, 950);
+        }
+      } else {
+        setTimeout(triggerFirstHomePrompt, 160);
+      }
+    };
+
+    pendingFirstHomePrompt = scheduleFirstHomeTutorialPrompt;
+
+    if (isSharedResultLink && resultTransition) {
+      const modeParam = String(urlParams.get('mode') || 'stage').toLowerCase();
+      const isLoungeShared = modeParam === 'lounge';
+      const defaultStageId = modeParam === 'stage5' ? 5 : 2;
+      const resolvedStageId = urlParams.get('stage') ? stageParam : defaultStageId;
+      const meta = getStageMeta(resolvedStageId);
+      setActiveStage(meta.id);
+      const normLounge = normalizeLoungeConfig({
+        difficulty: urlParams.get('diff') || 'easy',
+        questionCount: urlParams.get('total') ? parseInt(urlParams.get('total'), 10) : 10,
+      });
+      const totalVal = urlParams.get('total') ? parseInt(urlParams.get('total'), 10) : 10;
+      const correctVal = urlParams.get('correct') ? parseInt(urlParams.get('correct'), 10) : 0;
+      const heartsVal = urlParams.get('hearts') ? parseInt(urlParams.get('hearts'), 10) : 3;
+      const timeVal = urlParams.get('time') || '00:00';
+      resultTransition.showDetailImmediate({
+        isLounge: isLoungeShared,
+        difficulty: normLounge.difficulty,
+        difficultyLabel: normLounge.difficultyLabel,
+        stageId: meta.id,
+        stageLabel: meta.label,
+        stageName: meta.name,
+        correctCount: Number.isFinite(correctVal) ? correctVal : 0,
+        totalCount: Number.isFinite(totalVal) ? totalVal : 10,
+        heartsLeft: Number.isFinite(heartsVal) ? heartsVal : 3,
+        maxHearts: 3,
+        timeText: timeVal,
+        isNewBest: urlParams.get('newbest') === '1',
+      });
+    } else if (introFlow) {
+      introFlow.showSoundScreen();
+    } else if (resultTransition) {
+      resultTransition.showHomeImmediate(currentStageId);
+      scheduleFirstHomeTutorialPrompt();
+    } else {
+      startQuiz(420);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', initPlayScreen);
+})();

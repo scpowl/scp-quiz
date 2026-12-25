@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1125 2000" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="goldBorderSp" x1="0" y1="0" x2="1125" y2="2000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9C17E" stop-opacity="0.92"/>
+      <stop offset="40%" stop-color="#B5964F" stop-opacity="0.82"/>
+      <stop offset="70%" stop-color="#E4CD8B" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#B3934B" stop-opacity="0.86"/>
+    </linearGradient>
+    <linearGradient id="goldInnerSp" x1="1125" y1="0" x2="0" y2="2000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D5BB76" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#F2DFA4" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#B5964F" stop-opacity="0.5"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer mobile casino frame with stepped top/bottom notches and side corner brackets -->
+  <path d="M 52 20 L 182 20 L 204 34 L 921 34 L 943 20 L 1073 20 L 1105 52 L 1105 186 L 1091 206 L 1091 1794 L 1105 1814 L 1105 1948 L 1073 1980 L 943 1980 L 921 1966 L 204 1966 L 182 1980 L 52 1980 L 20 1948 L 20 1814 L 34 1794 L 34 206 L 20 186 L 20 52 Z"
+        stroke="url(#goldBorderSp)" stroke-width="2.6" stroke-linejoin="miter"/>
+  <!-- Corner inner Art-Deco brackets -->
+  <path d="M 34 176 L 34 56 L 56 34 L 176 34" stroke="url(#goldInnerSp)" stroke-width="1.5"/>
+  <path d="M 949 34 L 1069 34 L 1091 56 L 1091 176" stroke="url(#goldInnerSp)" stroke-width="1.5"/>
+  <path d="M 34 1824 L 34 1944 L 56 1966 L 176 1966" stroke="url(#goldInnerSp)" stroke-width="1.5"/>
+  <path d="M 949 1966 L 1069 1966 L 1091 1944 L 1091 1824" stroke="url(#goldInnerSp)" stroke-width="1.5"/>
+  <!-- Top & bottom outer fine line -->
+  <path d="M 210 20 L 915 20" stroke="url(#goldInnerSp)" stroke-width="1.2" opacity="0.55"/>
+  <path d="M 210 1980 L 915 1980" stroke="url(#goldInnerSp)" stroke-width="1.2" opacity="0.55"/>
+</svg>

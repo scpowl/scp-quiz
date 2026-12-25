@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1125" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="goldBorder" x1="0" y1="0" x2="2000" y2="1125" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D7BE7A" stop-opacity="0.92"/>
+      <stop offset="35%" stop-color="#B5964F" stop-opacity="0.82"/>
+      <stop offset="65%" stop-color="#E2CA88" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#B3934B" stop-opacity="0.86"/>
+    </linearGradient>
+    <linearGradient id="goldInner" x1="2000" y1="0" x2="0" y2="1125" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D5BB76" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#F2DFA4" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#B5964F" stop-opacity="0.48"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer casino table gold frame with Art-Deco stepped bevels -->
+  <path d="M 60 20 L 188 20 L 212 34 L 1788 34 L 1812 20 L 1940 20 L 1980 60 L 1980 1065 L 1940 1105 L 1812 1105 L 1788 1091 L 212 1091 L 188 1105 L 60 1105 L 20 1065 L 20 60 Z"
+        stroke="url(#goldBorder)" stroke-width="2.4" stroke-linejoin="miter"/>
+  <!-- Corner double-line Art-Deco accents -->
+  <path d="M 34 195 L 34 64 L 64 34 L 182 34" stroke="url(#goldInner)" stroke-width="1.5"/>
+  <path d="M 1818 34 L 1936 34 L 1966 64 L 1966 195" stroke="url(#goldInner)" stroke-width="1.5"/>
+  <path d="M 34 930 L 34 1061 L 64 1091 L 182 1091" stroke="url(#goldInner)" stroke-width="1.5"/>
+  <path d="M 1818 1091 L 1936 1091 L 1966 1061 L 1966 930" stroke="url(#goldInner)" stroke-width="1.5"/>
+  <!-- Top & bottom subtle center chamfer ticks -->
+  <path d="M 218 20 L 1782 20" stroke="url(#goldInner)" stroke-width="1.2" opacity="0.55"/>
+  <path d="M 218 1105 L 1782 1105" stroke="url(#goldInner)" stroke-width="1.2" opacity="0.55"/>
+</svg>

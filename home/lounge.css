@@ -1,0 +1,814 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — LOUNGE Screen Styles (PC 16:9 & Mobile 9:16)
+   Faithful reproduction of PC & Mobile Lounge mockups:
+   - PC: Straight 4-card row, 4 casino chips, wide layout
+   - Mobile: Fanned overlapping 4-card hand, 4 casino chips, vertical layout
+   - Difficulty cards: All face-down dark navy by default; clicking turns selected
+     card ivory-white with authentic suit color & lift.
+   ========================================================================== */
+
+/* Enable the Home screen LOUNGE button so clicking triggers fade-out/in transition */
+.home-main .lounge-btn {
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition:
+    transform 160ms var(--ease-out-expo),
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    filter 160ms ease;
+}
+
+.home-main .lounge-btn:hover {
+  border-color: #f8e4a8;
+  filter: brightness(1.12);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.52),
+    0 0 18px rgba(235, 200, 114, 0.28),
+    inset 0 1px 1px rgba(255, 244, 210, 0.34);
+  transform: translateY(-1px);
+}
+
+.home-main .lounge-btn:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   Scene Fade-Out / Fade-In Transition Veil (Scoped to .game-viewport)
+   ========================================================================== */
+.scene-fade-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #04120c;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 190ms ease-in-out;
+}
+
+.scene-fade-veil.is-fading-out {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-fade-veil {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   LOUNGE Overlay Screen Layer (Sits cleanly inside .game-viewport above felt/inlay)
+   ========================================================================== */
+.lounge-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.lounge-screen[hidden] {
+  display: none;
+}
+
+/* Reuse exact felt + inlay layers inside Lounge screen so transition is crisp & standalone */
+.lounge-screen .lounge-felt {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 46%, rgba(28, 124, 79, 0.42) 0%, rgba(10, 66, 42, 0.22) 48%, rgba(2, 18, 11, 0.72) 100%),
+    url('./assets/felt-tile.webp');
+  background-size: 100% 100%, 340px 340px;
+  background-repeat: no-repeat, repeat;
+}
+
+.lounge-screen .lounge-felt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(235, 212, 148, 0.08) 0%, transparent 45%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, transparent 52%, rgba(1, 12, 7, 0.62) 100%);
+}
+
+.lounge-inlay-svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+/* ==========================================================================
+   LOUNGE Top Header Bar (Dark Pine Band + Gold Bottom Hairline + '<' & 'LOUNGE')
+   ========================================================================== */
+.lounge-header {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  background: linear-gradient(180deg, rgba(6, 30, 22, 0.92) 0%, rgba(7, 36, 26, 0.86) 100%);
+  border-block-end: 2px solid transparent;
+  border-image: linear-gradient(90deg, #8b6e30 0%, #e7cc82 32%, #f4dd9c 50%, #d8b765 68%, #8b6e30 100%) 1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+
+.lounge-back-btn {
+  justify-self: start;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #e6c97c;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 140ms ease, background-color 140ms ease, transform 140ms var(--ease-out-expo);
+}
+
+.lounge-back-btn:hover {
+  color: #fff2c2;
+  background: rgba(230, 201, 124, 0.12);
+  transform: translateX(-2px);
+}
+
+.lounge-back-btn:active {
+  transform: scale(0.92);
+}
+
+.lounge-back-btn svg {
+  stroke: currentColor;
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lounge-heading {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #e7cb81;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  outline: none;
+}
+
+.lounge-heading svg {
+  flex: none;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
+/* ==========================================================================
+   LOUNGE Main Content Area
+   ========================================================================== */
+.lounge-body {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 0;
+  inline-size: 100%;
+}
+
+/* Section Heading with Gold Lines & Double Diamond Ornaments (──◇ 難易度 ◇──) */
+.lounge-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-weight: 800;
+  color: #f4efe2;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.lounge-ornament {
+  display: inline-flex;
+  align-items: center;
+  color: #d6b668;
+  opacity: 0.85;
+}
+
+.lounge-ornament-line {
+  display: block;
+  block-size: 1.5px;
+  background: linear-gradient(90deg, transparent, #d6b668);
+}
+
+.lounge-ornament--right .lounge-ornament-line {
+  background: linear-gradient(90deg, #d6b668, transparent);
+}
+
+.lounge-ornament svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+/* ==========================================================================
+   Difficulty Playing Cards (Default: Dark Navy Face-Down; Selected: Ivory White!)
+   ========================================================================== */
+.lounge-diff-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lounge-card {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 240ms var(--ease-out-expo),
+    filter 200ms ease,
+    z-index 0ms;
+}
+
+.lounge-card input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.lounge-card-face {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: var(--lcard-radius, 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* Default Face-Down / Unselected: Deep Midnight Navy + Antique Gold */
+  background: linear-gradient(155deg, #1d3548 0%, #152839 55%, #101f2d 100%);
+  color: #d7b565;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.5),
+    0 3px 8px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 240, 200, 0.16);
+  transition:
+    background 220ms ease,
+    color 200ms ease,
+    box-shadow 240ms var(--ease-out-expo);
+}
+
+.lounge-card:hover .lounge-card-face {
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, 0.56),
+    0 0 16px rgba(235, 200, 114, 0.22),
+    inset 0 1px 0 rgba(255, 244, 210, 0.28);
+}
+
+.lounge-card:has(input:focus-visible) .lounge-card-face {
+  outline: 2.5px solid #f5dd95;
+  outline-offset: 3px;
+}
+
+/* Inner Ornate Gold Corner-Scalloped Border Frame SVG */
+.lounge-card-frame {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  color: rgba(215, 181, 101, 0.65);
+  transition: color 200ms ease;
+}
+
+/* Corner Rank & Mini Suit Indices (Top-Left & Rotated Bottom-Right) */
+.lcard-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.lcard-corner--tl {
+  inset-block-start: var(--lcard-inset-y, 7%);
+  inset-inline-start: var(--lcard-inset-x, 8.5%);
+}
+
+.lcard-corner--br {
+  inset-block-end: var(--lcard-inset-y, 7%);
+  inset-inline-end: var(--lcard-inset-x, 8.5%);
+  transform: rotate(180deg);
+}
+
+.lcard-rank {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: var(--lcard-rank-fs, 18px);
+  letter-spacing: -0.02em;
+}
+
+.lcard-mini-suit {
+  font-size: var(--lcard-mini-fs, 13px);
+  margin-block-start: 1px;
+}
+
+/* Center Large Suit Icon */
+.lcard-suit-center {
+  inline-size: var(--lcard-suit-sz, 44%);
+  block-size: var(--lcard-suit-sz, 44%);
+  fill: currentColor;
+  margin-block-end: var(--lcard-suit-mb, 6%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+  transition: color 200ms ease, transform 220ms var(--ease-out-expo);
+}
+
+/* Bottom-Center Difficulty Text (EASY / NORMAL / HARD / ALL) */
+.lcard-label {
+  position: absolute;
+  inset-block-end: var(--lcard-label-bot, 11%);
+  inset-inline: 0;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: var(--lcard-label-fs, 13px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #d7b565;
+  transition: color 200ms ease;
+}
+
+/* SELECTED STATE: Card turns Ivory-White with authentic suit colors & gold glow! */
+.lounge-card.is-selected {
+  z-index: 12;
+}
+
+.lounge-card.is-selected .lounge-card-face {
+  background:
+    linear-gradient(180deg, rgba(250, 246, 237, 0.96) 0%, rgba(240, 234, 219, 0.98) 100%),
+    url('./assets/card-paper.webp');
+  background-size: 100% 100%, cover;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.58),
+    0 0 24px rgba(242, 214, 132, 0.34),
+    0 0 0 1.5px rgba(245, 224, 160, 0.85);
+}
+
+.lounge-card.is-selected .lounge-card-frame {
+  color: rgba(208, 170, 86, 0.82);
+}
+
+/* Red suits (Diamond / Heart) turn vibrant crimson when card is white */
+.lounge-card.is-selected[data-suit-color="red"] .lounge-card-face {
+  color: #c82436;
+}
+
+/* Black/Navy suits (Spade / Club) turn deep classic navy-black when card is white */
+.lounge-card.is-selected[data-suit-color="dark"] .lounge-card-face {
+  color: #15243b;
+}
+
+.lounge-card.is-selected .lcard-label {
+  color: #111f35;
+  font-weight: 900;
+}
+
+.lounge-card.is-selected .lcard-suit-center {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.12));
+}
+
+/* ==========================================================================
+   Question Count Casino Chips (5, 10 Crimson Red; 20, 30 Navy & Gold)
+   ========================================================================== */
+.lounge-chip-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lounge-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: scale(1);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.52);
+  will-change: transform;
+  transition: transform 200ms var(--ease-out-expo), box-shadow 200ms ease;
+}
+
+.lounge-chip input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.lounge-chip-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  display: block;
+}
+
+.lounge-chip:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.lounge-chip:active {
+  transform: scale(0.95);
+}
+
+.lounge-chip:has(input:focus-visible) {
+  outline: 2.5px solid #f5dd95;
+  outline-offset: 4px;
+}
+
+/* Selected Chip Gold Luminous Ring Halo (Exact match to Chip 10 in mobile mockup!) */
+.lounge-chip.is-selected {
+  transform: scale(1.07);
+  box-shadow:
+    0 0 0 2.5px #f4dd99,
+    0 0 20px rgba(244, 214, 128, 0.62),
+    0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   Rule Caption Row (時間制限なし / ライフ制限なし) & PLAY Button
+   ========================================================================== */
+.lounge-rules {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f3efe4;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.lounge-rule-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lounge-rule-item svg {
+  flex: none;
+  color: #d8b96a;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+
+.lounge-rule-sep {
+  color: rgba(243, 239, 228, 0.48);
+  font-weight: 500;
+}
+
+/* Flat Navy PLAY Button (Consistent with updated flat button style, disabled in demo) */
+.lounge-play-btn {
+  appearance: none;
+  border: none;
+  background: #1b3154;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 3px 4px 8px rgba(4, 14, 28, 0.34);
+  cursor: default;
+  pointer-events: none;
+  transition: background-color 200ms ease, opacity 200ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+body.is-embed .lounge-play-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+body.is-embed .lounge-play-btn.is-ready:not(:disabled) {
+  opacity: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow:
+    0 6px 18px rgba(4, 14, 28, 0.48),
+    0 0 0 1.5px rgba(235, 200, 114, 0.55);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.is-embed .lounge-play-btn.is-ready:not(:disabled):hover {
+    filter: brightness(1.16);
+    transform: translateY(-1px);
+    box-shadow:
+      0 10px 24px rgba(4, 14, 28, 0.56),
+      0 0 16px rgba(235, 200, 114, 0.32);
+  }
+}
+
+body.is-embed .lounge-play-btn.is-ready:not(:disabled):active {
+  transform: scale(0.965);
+}
+
+body.is-embed .lounge-play-btn.is-ready:not(:disabled):focus-visible {
+  outline: 3px solid #f2d88d;
+  outline-offset: 2px;
+}
+
+/* Make bottom HOME tab interactive inside Lounge so user can also return via HOME */
+.lounge-screen .nav-tab[data-lounge-home] {
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: filter 150ms ease;
+}
+
+.lounge-screen .nav-tab[data-lounge-home]:hover {
+  filter: brightness(1.15);
+}
+
+/* ==========================================================================
+   PC 16:9 LOUNGE SIZING & STRAIGHT 4-CARD ROW LAYOUT
+   ========================================================================== */
+.pc-viewport .lounge-header {
+  block-size: 9.8cqb;
+  padding-inline: 2.2cqi;
+}
+
+.pc-viewport .lounge-back-btn {
+  inline-size: 3.4cqi;
+  block-size: 3.4cqi;
+}
+
+.pc-viewport .lounge-back-btn svg {
+  inline-size: 56%;
+  block-size: 56%;
+}
+
+.pc-viewport .lounge-heading {
+  gap: 0.85cqi;
+  font-size: 2.0cqi;
+}
+
+.pc-viewport .lounge-heading svg {
+  inline-size: 2.4cqi;
+  block-size: 1.9cqi;
+}
+
+.pc-viewport .lounge-body {
+  padding-block: 1.6cqb 2.0cqb;
+  gap: 2.4cqb;
+}
+
+.pc-viewport .lounge-section-title {
+  gap: 1.0cqi;
+  font-size: 1.65cqi;
+}
+
+.pc-viewport .lounge-ornament {
+  gap: 0.35cqi;
+}
+
+.pc-viewport .lounge-ornament-line {
+  inline-size: 5.2cqi;
+}
+
+.pc-viewport .lounge-ornament svg {
+  inline-size: 1.8cqi;
+  block-size: 0.9cqi;
+}
+
+/* PC 4 Cards: Straight Horizontal Row */
+.pc-viewport .lounge-diff-group {
+  gap: 1.75cqi;
+  padding-block: 0.8cqb;
+}
+
+.pc-viewport .lounge-card {
+  inline-size: 11.4cqi;
+  block-size: 29.5cqb;
+  --lcard-radius: 0.72cqi;
+  --lcard-rank-fs: 1.85cqi;
+  --lcard-mini-fs: 1.25cqi;
+  --lcard-suit-sz: 42%;
+  --lcard-label-fs: 1.15cqi;
+  --lcard-label-bot: 10%;
+}
+
+.pc-viewport .lounge-card:not(.is-selected):hover {
+  transform: translateY(-0.8cqb);
+}
+
+.pc-viewport .lounge-card.is-selected {
+  transform: translateY(-1.1cqb) scale(1.065);
+}
+
+/* PC 4 Casino Chips */
+.pc-viewport .lounge-chip-group {
+  gap: 2.0cqi;
+  padding-block: 0.4cqb;
+}
+
+.pc-viewport .lounge-chip {
+  inline-size: 6.4cqi;
+  block-size: 6.4cqi;
+}
+
+/* PC Rules + PLAY */
+.pc-viewport .lounge-rules {
+  gap: 1.1cqi;
+  font-size: 1.18cqi;
+  margin-block-start: -0.4cqb;
+}
+
+.pc-viewport .lounge-rule-item {
+  gap: 0.45cqi;
+}
+
+.pc-viewport .lounge-rule-item svg {
+  inline-size: 1.55cqi;
+  block-size: 1.55cqi;
+}
+
+.pc-viewport .lounge-play-btn {
+  inline-size: 15.8cqi;
+  block-size: 6.4cqb;
+  border-radius: 0.65cqi;
+  font-size: 1.48cqi;
+}
+
+/* ==========================================================================
+   MOBILE 9:16 LOUNGE SIZING & FANNED OVERLAPPING 4-CARD HAND LAYOUT
+   ========================================================================== */
+.sp-viewport .lounge-header {
+  block-size: 9.8cqb;
+  padding-inline: 4.0cqi;
+}
+
+.sp-viewport .lounge-back-btn {
+  inline-size: 9.5cqi;
+  block-size: 9.5cqi;
+}
+
+.sp-viewport .lounge-back-btn svg {
+  inline-size: 56%;
+  block-size: 56%;
+}
+
+.sp-viewport .lounge-heading {
+  gap: 2.4cqi;
+  font-size: 5.6cqi;
+}
+
+.sp-viewport .lounge-heading svg {
+  inline-size: 6.8cqi;
+  block-size: 5.4cqi;
+}
+
+.sp-viewport .lounge-body {
+  justify-content: space-evenly;
+  padding-block: 2.0cqb 2.6cqb;
+  gap: 2.0cqb;
+}
+
+.sp-viewport .lounge-section-title {
+  gap: 2.6cqi;
+  font-size: 4.8cqi;
+}
+
+.sp-viewport .lounge-ornament {
+  gap: 0.9cqi;
+}
+
+.sp-viewport .lounge-ornament-line {
+  inline-size: 10.5cqi;
+}
+
+.sp-viewport .lounge-ornament svg {
+  inline-size: 4.6cqi;
+  block-size: 2.4cqi;
+}
+
+/* Mobile 4 Cards: Fanned Hand Arc matching mobile mockup! */
+.sp-viewport .lounge-diff-group {
+  inline-size: 96cqi;
+  padding-block: 2.8cqb 3.4cqb;
+  gap: 0;
+}
+
+.sp-viewport .lounge-card {
+  inline-size: 24.8cqi;
+  block-size: 20.5cqb;
+  margin-inline: -1.6cqi;
+  --lcard-radius: 2.2cqi;
+  --lcard-rank-fs: 4.6cqi;
+  --lcard-mini-fs: 3.1cqi;
+  --lcard-suit-sz: 42%;
+  --lcard-label-fs: 3.0cqi;
+  --lcard-label-bot: 9.5%;
+}
+
+.sp-viewport .lounge-card[data-diff="easy"] {
+  z-index: 1;
+  transform: rotate(-10deg) translateY(2.0cqb);
+}
+.sp-viewport .lounge-card[data-diff="normal"] {
+  z-index: 2;
+  transform: rotate(-3.2deg) translateY(-0.3cqb);
+}
+.sp-viewport .lounge-card[data-diff="hard"] {
+  z-index: 2;
+  transform: rotate(3.2deg) translateY(-0.2cqb);
+}
+.sp-viewport .lounge-card[data-diff="all"] {
+  z-index: 1;
+  transform: rotate(10deg) translateY(2.2cqb);
+}
+
+/* Selected card rises boldly above neighbors like J♦ NORMAL in the mobile mockup! */
+.sp-viewport .lounge-card[data-diff="easy"].is-selected {
+  z-index: 12;
+  transform: rotate(-6deg) translateY(-1.4cqb) scale(1.075);
+}
+.sp-viewport .lounge-card[data-diff="normal"].is-selected {
+  z-index: 12;
+  transform: rotate(-2deg) translateY(-1.8cqb) scale(1.075);
+}
+.sp-viewport .lounge-card[data-diff="hard"].is-selected {
+  z-index: 12;
+  transform: rotate(2deg) translateY(-1.8cqb) scale(1.075);
+}
+.sp-viewport .lounge-card[data-diff="all"].is-selected {
+  z-index: 12;
+  transform: rotate(6deg) translateY(-1.4cqb) scale(1.075);
+}
+
+/* Mobile 4 Casino Chips */
+.sp-viewport .lounge-chip-group {
+  gap: 3.6cqi;
+  padding-block: 0.8cqb;
+}
+
+.sp-viewport .lounge-chip {
+  inline-size: 18.8cqi;
+  block-size: 18.8cqi;
+}
+
+/* Mobile Rules + PLAY */
+.sp-viewport .lounge-rules {
+  gap: 2.6cqi;
+  font-size: 3.55cqi;
+}
+
+.sp-viewport .lounge-rule-item {
+  gap: 1.4cqi;
+}
+
+.sp-viewport .lounge-rule-item svg {
+  inline-size: 4.8cqi;
+  block-size: 4.8cqi;
+}
+
+.sp-viewport .lounge-play-btn {
+  inline-size: 48.5cqi;
+  block-size: 6.2cqb;
+  border-radius: 2.2cqi;
+  font-size: 4.5cqi;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lounge-card,
+  .lounge-card-face,
+  .lounge-chip {
+    transition: none !important;
+  }
+}

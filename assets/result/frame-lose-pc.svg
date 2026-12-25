@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1125" width="2000" height="1125" fill="none">
+  <defs>
+    <!-- Classic Serif "L" + Cracked White Spade Index -->
+    <g id="lose-index">
+      <!-- Bold Serif L centered around x=0, y=0..92 -->
+      <path fill="#ffffff" d="
+        M -30 0 H 6 V 8 H -4 V 83 H 14 C 21 83 25 76 28 63 H 34 L 31 92 H -30 V 84 H -20 V 8 H -30 Z
+      "/>
+      <!-- Cracked White Spade split cleanly down the middle with a jagged lightning fissure -->
+      <!-- Left half of cracked spade -->
+      <path fill="#ffffff" d="
+        M -3 114
+        C -14 130 -38 148 -38 167
+        C -38 180 -28 187 -17 187
+        C -12 187 -8 185 -5 182
+        L -11 167 L 2 155 L -9 141 L 1 128 Z
+      "/>
+      <!-- Right half + intact stem of cracked spade -->
+      <path fill="#ffffff" d="
+        M 4 111
+        L 10 127 L -1 141 L 10 156 L -1 169 L 4 180
+        C 7 184 12 187 18 187
+        C 29 187 38 179 38 167
+        C 38 147 16 128 4 111 Z
+      "/>
+      <!-- Stem foot -->
+      <path fill="#ffffff" d="
+        M -1 178 C -2 187 -7 194 -15 198 H 16 C 8 194 4 187 3 178 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Crisp White Playing Card Border with Top-Left & Bottom-Right Cutouts -->
+  <path
+    d="M 162 104 H 1895 V 856"
+    stroke="#ffffff"
+    stroke-width="7"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 1838 1021 H 104 V 268"
+    stroke="#ffffff"
+    stroke-width="7"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left L + Cracked Spade -->
+  <use href="#lose-index" transform="translate(102, 58)" />
+
+  <!-- Bottom-Right Inverted L + Cracked Spade -->
+  <use href="#lose-index" transform="translate(1898, 1067) rotate(180)" />
+</svg>
