@@ -13,16 +13,16 @@
   const LOOP_GAP_MS = 3000;
 
   const TRACK_SPECS = Object.freeze({
-    title:       { file: 'タイトル3.flac',        volume: 0.44, loop: true },
-    home:        { file: 'track_04.flac',         volume: 0.42, loop: true },
-    lounge:      { file: 'ラウンジ曲.flac',        volume: 0.40, loop: true },
-    play_normal: { file: '通常play.flac',          volume: 0.40, loop: true },
+    title:       { file: 'タイトル3.mp3',        volume: 0.44, loop: true },
+    home:        { file: 'track_04.mp3',         volume: 0.42, loop: true },
+    lounge:      { file: 'ラウンジ曲.mp3',        volume: 0.40, loop: true },
+    play_normal: { file: '通常play.mp3',          volume: 0.40, loop: true },
     play_calm:   { file: '穏やかな通常play.mp3',    volume: 0.40, loop: true },
-    play_hard:   { file: 'arrange_09.flac',       volume: 0.40, loop: true },
-    play_stage5: { file: 'arrange_15.flac',       volume: 0.42, loop: true },
-    win:         { file: 'win2.flac',             volume: 0.45, loop: true },
-    lose:        { file: 'los曲1.flac',           volume: 0.45, loop: true },
-    warning:     { file: 'warning3.flac',         volume: 0.48, loop: true },
+    play_hard:   { file: 'arrange_09.mp3',       volume: 0.40, loop: true },
+    play_stage5: { file: 'arrange_15.mp3',       volume: 0.42, loop: true },
+    win:         { file: 'win2.mp3',             volume: 0.45, loop: true },
+    lose:        { file: 'los曲1.mp3',           volume: 0.45, loop: true },
+    warning:     { file: 'warning3.mp3',         volume: 0.48, loop: true },
   });
 
   const PLAY_TRACK_KEYS = new Set(['play_normal', 'play_calm', 'play_hard', 'play_stage5']);
@@ -43,9 +43,13 @@
     return { soundEnabled: true, calmPlayMusic: false };
   }
 
+  const SCRIPT_BASE_URL = document.currentScript && document.currentScript.src
+    ? new URL('.', document.currentScript.src)
+    : new URL('.', window.location.href);
+
   function resolveBgmUrl(filename) {
-    // release/ sits one directory beneath the root containing bgm/
-    return `../bgm/${encodeURIComponent(filename)}`;
+    // bgm/ sits next to bgm-manager.js in the published site root.
+    return new URL(`bgm/${encodeURIComponent(filename)}`, SCRIPT_BASE_URL).href;
   }
 
   function clamp(v, lo, hi) {
