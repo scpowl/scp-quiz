@@ -53,6 +53,17 @@
           }
         ],
       },
+      pass: {
+        duration: 1.28,
+        holdFrame: 0.56,
+        hudReveal: 0.42,
+        slashStart: 0.00,
+        slashEnd: 0.25,
+        wordEnterStart: 0.27,
+        wordLandTime: 0.39,
+        impactStart: 0.35,
+        impactEnd: 0.44,
+      },
       wrong: {
         duration: 1.68,
         holdFrame: 1.02,
@@ -853,10 +864,115 @@
       return list;
     }
 
+    function generatePassDroplets() {
+      const r = mulberry32(9421);
+      const slashList = [];
+      // Flying ink droplets flicked upward & along the bottom-left -> top-right brush slash
+      for (let i = 0; i < 40; i++) {
+        const u = 0.08 + r() * 0.84;
+        const ox = lerp(240, 1020, u);
+        const oy = lerp(495, 225, u);
+        const side = r() < 0.62 ? -1 : 1;
+        const dist = 24 + Math.pow(r(), 1.25) * 115;
+        const ang = -0.40 + side * (0.65 + r() * 0.85);
+        slashList.push({
+          t0: 0.02 + u * 0.21,
+          dur: 0.07 + r() * 0.07,
+          x0: ox,
+          y0: oy,
+          x1: clamp(ox + Math.cos(ang) * dist, 165, W - 165),
+          y1: clamp(oy + Math.sin(ang) * dist, 110, H - 110),
+          rx: 1.4 + r() * 5.2,
+          ry: 1.1 + r() * 3.8,
+          rot: ang,
+          alpha: 0.72 + r() * 0.26,
+          seed: 9100 + i,
+        });
+      }
+      const burstList = [];
+      // Radial sumi-e ink droplets exploding cleanly around PASS on impact (strictly within safe bounds)
+      for (let i = 0; i < 46; i++) {
+        const ang = r() * Math.PI * 2;
+        const dist = 160 + Math.pow(r(), 0.9) * 260;
+        const x1 = clamp(W * 0.5 + Math.cos(ang) * dist, 175, W - 175);
+        const y1 = clamp(H * 0.5 + Math.sin(ang) * dist * 0.62, 115, H - 115);
+        burstList.push({
+          t0: 0.36 + r() * 0.05,
+          dur: 0.08 + r() * 0.09,
+          x0: W * 0.5 + Math.cos(ang) * 95,
+          y0: H * 0.5 + Math.sin(ang) * 58,
+          x1,
+          y1,
+          rx: 1.8 + r() * 6.4,
+          ry: 1.4 + r() * 4.8,
+          rot: ang,
+          alpha: 0.78 + r() * 0.22,
+          seed: 9500 + i,
+        });
+      }
+      return { slashList, burstList };
+    }
+
     let CUTIN_ASSETS = null;
+    let PASS_SPRITES = null;
+    let passSpritesLoading = false;
     let fontsRebaked = false;
 
+    function buildPassBlurPyramid(wordImg) {
+      const bw = wordImg.naturalWidth || wordImg.width;
+      const bh = wordImg.naturalHeight || wordImg.height;
+      const levels = new Map();
+      for (const b of BLUR_LEVELS) {
+        if (b === 0) {
+          const c = makeOffscreen(bw, bh);
+          c.getContext('2d').drawImage(wordImg, 0, 0);
+          levels.set(0, c);
+        } else {
+          const m = b * 3 + 12;
+          const bc = makeOffscreen(bw + m * 2, bh + m * 2);
+          const bx = bc.getContext('2d');
+          bx.filter = `blur(${b}px)`;
+          bx.drawImage(wordImg, m, m);
+          levels.set(b, bc);
+        }
+      }
+      return { levels, bw, bh };
+    }
+
+    function ensurePassSprites() {
+      if (PASS_SPRITES || passSpritesLoading) return PASS_SPRITES;
+      const raw = window.PASS_CUTIN_ASSETS;
+      if (!raw || !raw.slash || !raw.word || !raw.impactBg) return null;
+      passSpritesLoading = true;
+
+      const loadOne = (src) => new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+
+      Promise.all([loadOne(raw.slash), loadOne(raw.word), loadOne(raw.impactBg)]).then(([slashImg, wordImg, impactBgImg]) => {
+        if (slashImg && wordImg && impactBgImg) {
+          const gw = wordImg.naturalWidth || wordImg.width;
+          const gh = wordImg.naturalHeight || wordImg.height;
+          PASS_SPRITES = {
+            slashImg,
+            wordImg,
+            impactBgImg,
+            wordBox: raw.wordBox || { cw: gw, ch: gh, wordCxNorm: 0.5, wordCyNorm: 0.5 },
+            wordPyramid: buildPassBlurPyramid(wordImg),
+            glintCanvas: makeOffscreen(gw, gh),
+          };
+        }
+        passSpritesLoading = false;
+      });
+      return PASS_SPRITES;
+    }
+
     function ensureAssets() {
+      ensurePassSprites();
       if (CUTIN_ASSETS) return CUTIN_ASSETS;
       const correctBand = bakeCorrectInkBand();
       const wrongSlashes = PLAN.wrong.slashes.map(s => {
@@ -884,16 +1000,20 @@
           size: 10 + r() * 24, phase: r() * Math.PI * 2, speed: 1.4 + r() * 1.6,
         };
       });
+      const passDroplets = generatePassDroplets();
       CUTIN_ASSETS = {
         correctBand, wrongSlashes, correctGlyphs, wrongGlyphs,
         correctSplatters: generateCorrectSplatters(),
         wrongSplatters: generateWrongSplatters(),
+        passSlashDroplets: passDroplets.slashList,
+        passBurstSplatters: passDroplets.burstList,
         correctSparks, ambientEmbers, goldGlow, warmEmber, crimsonSmoke,
       };
       return CUTIN_ASSETS;
     }
 
     function prewarm() {
+      ensurePassSprites();
       const loadFonts = (document.fonts && document.fonts.load)
         ? Promise.all([
             document.fonts.load('400 200px "Yuji Boku"').catch(() => {}),
@@ -1141,12 +1261,164 @@
       ctx.restore();
     }
 
+    function drawPassWorld(ctx, t, reducedMotion) {
+      const A = ensureAssets();
+      const P = ensurePassSprites();
+      const cfg = PLAN.pass;
+      const { sx, sy } = reducedMotion ? { sx: 0, sy: 0 } : getShakeOffset(t, [
+        { t: cfg.wordLandTime, dur: 0.16, amp: 11, seed: 4.3 },
+      ]);
+
+      // Target visual sizing inside 1280x720 virtual world:
+      // - PASS letters span ~738x331px, matching 正解 (~790x410) & 不正解 (~740x310)!
+      // - Diagonal ink slash + splatters span ~970x546px centered at (640, 360), safely inside mobile & PC viewports!
+      const bgW = 970;
+      const bgH = 546;
+      const wb = P ? P.wordBox : { cw: 785, ch: 388, wordCxNorm: 0.508, wordCyNorm: 0.512 };
+      // Align background center to exact PASS letter center so slash & splatters center seamlessly at (640, 360)
+      const bgOffsetX = (0.5 - (wb.wordCxNorm || 0.508)) * bgW;
+      const bgOffsetY = (0.5 - (wb.wordCyNorm || 0.512)) * bgH;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // 1. Pre-impact diagonal sumi-e ink brush slash sweep (0.00s -> 0.25s, bottom-left -> top-right)
+      const slashP = ease.outQuart(seg(t, cfg.slashStart, cfg.slashEnd));
+      const impactP = ease.outCubic(seg(t, cfg.impactStart, cfg.impactEnd));
+
+      if (P && slashP > 0 && impactP < 1) {
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.5);
+        // Clip along the diagonal slash axis (~ -24 deg) with a ragged dry-brush leading edge!
+        const angle = -0.41;
+        ctx.rotate(angle);
+        const halfSpan = 560;
+        const leadX = lerp(-halfSpan, halfSpan, slashP);
+        ctx.beginPath();
+        ctx.moveTo(-halfSpan - 80, -340);
+        ctx.lineTo(leadX, -340);
+        if (slashP < 0.99) {
+          const steps = 16;
+          for (let i = 0; i <= steps; i++) {
+            const py = -340 + (i / steps) * 680;
+            const jag = (N.n(i * 1.4, slashP * 5.2) - 0.5) * 95 * (1 - slashP * 0.55);
+            ctx.lineTo(leadX + jag, py);
+          }
+        } else {
+          ctx.lineTo(halfSpan + 80, -340);
+          ctx.lineTo(halfSpan + 80, 340);
+        }
+        ctx.lineTo(-halfSpan - 80, 340);
+        ctx.closePath();
+        ctx.clip();
+        ctx.rotate(-angle);
+        ctx.globalAlpha = clamp(slashP * 2.6, 0, 1) * (1 - impactP * 0.85);
+        ctx.drawImage(P.slashImg, -bgW * 0.5, -bgH * 0.5, bgW, bgH);
+        ctx.restore();
+      }
+
+      // 2. Flying black ink droplets along the diagonal slash sweep
+      for (const sp of A.passSlashDroplets) {
+        const p = seg(t, sp.t0, sp.t0 + sp.dur);
+        if (p <= 0) continue;
+        const ep = ease.outCubic(p);
+        const px = lerp(sp.x0, sp.x1, ep);
+        const py = lerp(sp.y0, sp.y1, ep);
+        const sc = lerp(0.35, 1.0, ep);
+        const a = sp.alpha * clamp(p * 2.6, 0, 1) * (1 - impactP * 0.45);
+        ctx.fillStyle = `rgba(8, 11, 16, ${a.toFixed(2)})`;
+        drawIrregularBlob(ctx, px, py, sp.rx * sc, sp.ry * sc, sp.rot, sp.seed, 0.28);
+      }
+
+      // 3. Impact ink slash + authentic splatter explosion (0.35s -> hold)
+      if (P && impactP > 0) {
+        const impScale = lerp(0.86, 1.0, impactP);
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.5);
+        ctx.scale(impScale, impScale);
+        ctx.globalAlpha = clamp(impactP * 1.35, 0, 1);
+        ctx.drawImage(P.impactBgImg, -bgW * 0.5 + bgOffsetX, -bgH * 0.5 + bgOffsetY, bgW, bgH);
+        ctx.restore();
+      }
+
+      // 4. Radial procedural black ink splatter burst at PASS slam impact
+      if (!reducedMotion) {
+        for (const sp of A.passBurstSplatters) {
+          const p = seg(t, sp.t0, sp.t0 + sp.dur);
+          if (p <= 0) continue;
+          const ep = ease.outQuart(p);
+          const px = lerp(sp.x0, sp.x1, ep);
+          const py = lerp(sp.y0, sp.y1, ep);
+          const sc = lerp(0.28, 1.0, ep);
+          const a = sp.alpha * clamp(p * 2.5, 0, 1);
+          ctx.fillStyle = `rgba(6, 9, 14, ${a.toFixed(2)})`;
+          drawIrregularBlob(ctx, px, py, sp.rx * sc, sp.ry * sc, sp.rot, sp.seed, 0.24);
+        }
+      }
+
+      // 5. Brushed-Steel Metallic "PASS" Calligraphy Slam-In (0.27s -> 0.39s, motion-blurred zoom + settle bounce!)
+      const wp = seg(t, cfg.wordEnterStart, cfg.wordLandTime);
+      if (P && wp > 0) {
+        const travel = wp < 1 ? ease.inQuad(wp) : 1;
+        const postT = Math.max(0, t - cfg.wordLandTime);
+        const settleBounce = !reducedMotion && postT > 0 && postT < 0.16
+          ? 1 + Math.sin((postT / 0.16) * Math.PI) * 0.04 * Math.exp(-postT * 11)
+          : 1;
+        const baseScale = 1.00; // 785 * 1.00 -> ~738x331px letters, matching 正解 & 不正解 on both PC and Mobile!
+        const dynScale = lerp(1.88, 1.0, travel) * settleBounce * baseScale;
+        const ox = lerp(-30, 0, travel);
+        const oy = lerp(14, 0, travel);
+        const rot = lerp(-0.04, 0, travel);
+        const alpha = wp < 1 ? clamp(ease.outCubic(wp) * 1.15, 0, 1) : 1;
+        const blurVal = wp < 1 ? nearestBlur((1 - travel) * 20) : 0;
+        const sprite = P.wordPyramid.levels.get(blurVal);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(W * 0.5 + ox, H * 0.5 + oy);
+        ctx.rotate(rot);
+        ctx.scale(dynScale, dynScale);
+        ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
+
+        // Subtle cool-silver specular glint strictly masked to the PASS letter silhouette (0.45s -> 0.85s)
+        if (!reducedMotion && postT > 0.06 && postT < 0.48 && P.glintCanvas) {
+          const gp = (postT - 0.06) / 0.42;
+          const gc = P.glintCanvas;
+          const gctx = gc.getContext('2d');
+          const glintX = lerp(-gc.width * 0.25, gc.width * 1.25, ease.outCubic(gp));
+          const glintAlpha = Math.sin(gp * Math.PI) * 0.34;
+          gctx.save();
+          gctx.globalCompositeOperation = 'source-over';
+          gctx.clearRect(0, 0, gc.width, gc.height);
+          gctx.drawImage(P.wordImg, 0, 0, gc.width, gc.height);
+          gctx.globalCompositeOperation = 'source-in';
+          const gGrad = gctx.createLinearGradient(glintX - 110, 0, glintX + 110, gc.height);
+          gGrad.addColorStop(0, 'rgba(220, 236, 255, 0)');
+          gGrad.addColorStop(0.5, 'rgba(248, 252, 255, 0.95)');
+          gGrad.addColorStop(1, 'rgba(220, 236, 255, 0)');
+          gctx.fillStyle = gGrad;
+          gctx.fillRect(0, 0, gc.width, gc.height);
+          gctx.restore();
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = glintAlpha;
+          ctx.drawImage(gc, -sprite.width * 0.5, -sprite.height * 0.5, sprite.width, sprite.height);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
     function computeLayout(vw, vh, mode) {
       const isPortraitPhone = vw < 768 && vh > vw;
       const isLandscapePhone = vh < 520 && vw >= vh;
 
       if (isPortraitPhone) {
-        const textSpanW = mode === 'correct' ? 910 : 930;
+        const textSpanW = mode === 'correct' ? 910 : (mode === 'pass' ? 935 : 930);
         const scale = Math.min((vw * 0.92) / textSpanW, (vh * 0.48) / 460);
         return { scale, cx: vw * 0.5, cy: vh * 0.44 };
       }
@@ -1178,11 +1450,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, vh);
 
-      const dur = PLAN[mode].duration;
+      const dur = (PLAN[mode] || PLAN.correct).duration;
       const fade = t > dur - 0.2 ? clamp((dur - t) / 0.2, 0, 1) : 1;
       canvas.style.opacity = fade.toFixed(3);
 
-      const drawT = reducedMotion ? PLAN[mode].holdFrame : t;
+      const drawT = reducedMotion ? (PLAN[mode] || PLAN.correct).holdFrame : t;
       const { scale, cx, cy } = computeLayout(vw, vh, mode);
 
       ctx.save();
@@ -1190,6 +1462,7 @@
       ctx.scale(scale, scale);
       ctx.translate(-W * 0.5, -H * 0.5);
       if (mode === 'wrong') drawWrongWorld(ctx, drawT, reducedMotion);
+      else if (mode === 'pass') drawPassWorld(ctx, drawT, reducedMotion);
       else drawCorrectWorld(ctx, drawT, reducedMotion);
       ctx.restore();
 

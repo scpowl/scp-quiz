@@ -24,96 +24,78 @@
   });
 
   // 推定プレイ時間は「みんはや問題集」から事前算出済みの平文値を記載
-  // (1問 = 答え平均文字数×5[秒] + 問題文平均表示時間[秒]、× 各ステージ問題数)
+  // (1問 = max(30, 答え平均文字数×5)[秒] + 問題文平均表示時間[秒]、× 各ステージ勝利正解数)
   const STAGES = [
     {
       id: 1,
       badge: 'STAGE 1',
-      title: 'ファースト・ハンド',
-      img: './home/assets/stage1-cards.webp',
-      alt: 'ステージ1：4枚のエース',
+      title: 'ジャック・カルテット',
+      img: './home/assets/stage2-cards.webp',
+      alt: 'ステージ1：4枚のジャック',
       vip: false,
       info: {
         difficultyLabel: 'EASY',
         level: 1,
-        levelText: '1 / 5',
-        questions: '10問',
-        time: '推定6分',
+        levelText: '1 / 4',
+        questions: '5問正解',
+        time: '推定3分',
         hearts: 3,
-        summary: '簡単な問題のみ出題される',
+        summary: '簡単な問題のみ出題。5問正解で勝利',
         unlockCondition: '最初から解放'
       }
     },
     {
       id: 2,
       badge: 'STAGE 2',
-      title: 'ジャック・カルテット',
-      img: './home/assets/stage2-cards.webp',
-      alt: 'ステージ2：4枚のジャック',
+      title: 'クイーン・ティータイム',
+      img: './home/assets/stage3-cards.webp',
+      alt: 'ステージ2：4枚のクイーン',
       vip: false,
       info: {
         difficultyLabel: 'NORMAL',
         level: 2,
-        levelText: '2 / 5',
-        questions: '20問',
-        time: '推定13分',
+        levelText: '2 / 4',
+        questions: '10問正解',
+        time: '推定7分',
         hearts: 3,
-        summary: 'イージーの2倍の問題数・回答時間',
+        summary: '基本〜中級が出題。10問正解で勝利',
         unlockCondition: 'STAGE 1 クリアで解放'
       }
     },
     {
       id: 3,
       badge: 'STAGE 3',
-      title: 'クイーン・ティータイム',
-      img: './home/assets/stage3-cards.webp',
-      alt: 'ステージ3：4枚のクイーン',
+      title: 'ロイヤル・フラッシュ',
+      img: './home/assets/stage4-cards.webp',
+      alt: 'ステージ3：4枚のキング',
       vip: false,
       info: {
         difficultyLabel: 'HARD',
         level: 3,
-        levelText: '3 / 5',
-        questions: '20問',
-        time: '推定15分',
+        levelText: '3 / 4',
+        questions: '5問正解',
+        time: '推定4分',
         hearts: 3,
-        summary: '簡単な問題は出題されない',
+        summary: '中級〜激難が出題。5問正解で勝利',
         unlockCondition: 'STAGE 2 クリアで解放'
       }
     },
     {
       id: 4,
       badge: 'STAGE 4',
-      title: 'ロイヤル・フラッシュ',
-      img: './home/assets/stage4-cards.webp',
-      alt: 'ステージ4：4枚のキング',
-      vip: false,
-      info: {
-        difficultyLabel: 'VERY HARD',
-        level: 4,
-        levelText: '4 / 5',
-        questions: '20問',
-        time: '推定16分',
-        hearts: 3,
-        summary: '難問だけが出題される',
-        unlockCondition: 'STAGE 3 クリアで解放'
-      }
-    },
-    {
-      id: 5,
-      badge: 'STAGE 5',
       title: 'オール・イン: ジョーカー',
       img: './home/assets/stage5-cards.webp',
-      alt: 'ステージ5：2枚のジョーカー',
+      alt: 'ステージ4：2枚のジョーカー',
       vip: true,
       info: {
         difficultyLabel: 'ENDLESS',
-        level: 5,
+        level: 4,
         levelText: '∞',
         questions: '∞問',
         time: '無制限',
         hearts: 3,
-        summary: 'ハートが無くなるまで解き続ける',
-        unlockCondition: 'STAGE 4 クリアで解放'
+        summary: 'ハートが尽きるまで継続。<br>パス3回で次の1問はパス不可',
+        unlockCondition: 'STAGE 3 クリアで解放'
       }
     }
   ];
@@ -147,7 +129,7 @@
         }
       }
     } catch (_) {}
-    if (isStage5Unlocked()) maxStage = Math.max(maxStage, 5);
+    if (isStage5Unlocked()) maxStage = Math.max(maxStage, STAGES.length);
     return maxStage;
   }
 
@@ -257,7 +239,7 @@
     const lockedClass = isLocked ? ' is-locked' : '';
     const info = stage.info;
 
-    const gaugeSegments = Array.from({ length: 5 }, (_, segIdx) => {
+    const gaugeSegments = Array.from({ length: STAGES.length }, (_, segIdx) => {
       const filled = segIdx < info.level;
       return `<span class="info-gauge-seg${filled ? ' is-filled' : ''}" aria-hidden="true"></span>`;
     }).join('');
@@ -662,7 +644,7 @@
 
     function computeLockedStates() {
       return STAGES.map((stage) => {
-        if (stage.id === 5) return !(stage5Ready && maxUnlockedStage >= 5);
+        if (stage.id === STAGES.length) return !(stage5Ready && maxUnlockedStage >= STAGES.length);
         return stage.id > maxUnlockedStage;
       });
     }
@@ -720,8 +702,8 @@
       } else {
         stage5Ready = isStage5Unlocked();
       }
-      if (stage5Ready && maxUnlockedStage < 5) {
-        maxUnlockedStage = saveMaxUnlockedStage(5);
+      if (stage5Ready && maxUnlockedStage < STAGES.length) {
+        maxUnlockedStage = saveMaxUnlockedStage(STAGES.length);
       }
       applyLockDOM();
       if (typeof onStage5VisibilityChange === 'function') {
@@ -741,7 +723,7 @@
       getMaxUnlockedStage: () => maxUnlockedStage,
       unlockStage: (stageId) => {
         const next = Math.max(maxUnlockedStage, Math.min(STAGES.length, Number(stageId) || 1));
-        syncFromStorage(next, stageId >= 5 ? true : stage5Ready);
+        syncFromStorage(next, stageId >= STAGES.length ? true : stage5Ready);
       },
       refresh: () => syncFromStorage(),
     };

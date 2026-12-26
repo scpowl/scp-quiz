@@ -45,7 +45,7 @@
   const BEST_RECORDS_STORAGE_KEY = 'scp_quiz_best_records_v1';
   const STATS_STORAGE_KEY = 'scp_quiz_stats_v1';
   const HISTORY_STORAGE_KEY = 'scp_quiz_history_v1';
-  const TUTORIAL_SEEN_STORAGE_KEY = 'scp_quiz_tutorial_seen_v1';
+  const TUTORIAL_SEEN_STORAGE_KEY = 'scp_quiz_tutorial_state_v1';
 
   const DEFAULT_SETTINGS = {
     soundEnabled: true,
@@ -196,13 +196,6 @@
       ? 'commandfor="menu-dialog" command="close" autofocus'
       : 'data-menu-close';
 
-    const isMobileMode = mode === 'sp';
-    const deviceSwitchTitle = isMobileMode ? 'PC版でプレイ' : 'スマホ版でプレイ';
-    const deviceSwitchDesc = isMobileMode
-      ? 'PC向け16:9ワイドレイアウトへ切り替える'
-      : 'スマホ向け9:16縦型レイアウトへ切り替える';
-    const deviceSwitchTarget = isMobileMode ? 'pc' : 'mobile';
-
     return `
       <div class="menu-shell">
         <div class="menu-title-row">
@@ -326,18 +319,10 @@
 
                 <label class="setting-row setting-row--hardcore" for="setting-hardcore">
                   <span class="setting-text">
-                    <span class="setting-title">ハードコア</span>
+                    <span class="setting-title">ワンライフ</span>
                     <span class="setting-desc">ワンミスで即敗北となる（ライフ1）</span>
                   </span>
                   <input id="setting-hardcore" type="checkbox" switch class="setting-switch setting-switch--danger" data-setting="hardcore" />
-                </label>
-
-                <label class="setting-row setting-row--device" for="setting-device-switch">
-                  <span class="setting-text">
-                    <span class="setting-title">${deviceSwitchTitle}</span>
-                    <span class="setting-desc">${deviceSwitchDesc}</span>
-                  </span>
-                  <input id="setting-device-switch" type="checkbox" switch class="setting-switch" data-device-target="${deviceSwitchTarget}" />
                 </label>
               </div>
 
@@ -723,7 +708,7 @@
         data: {
           settings: loadSettings(),
           progress: {
-            maxUnlockedStage: Math.max(1, Math.min(5, Number(progress && progress.maxUnlockedStage) || 1))
+            maxUnlockedStage: Math.max(1, Math.min(4, Number(progress && progress.maxUnlockedStage) || 1))
           },
           stage5Unlocked,
           bestRecords: safeReadJson(BEST_RECORDS_STORAGE_KEY, {}),
@@ -752,9 +737,9 @@
       let nextMaxStage = 1;
       const nextS5 = Boolean(d.stage5Unlocked);
       if (d.progress && typeof d.progress === 'object') {
-        nextMaxStage = Math.max(1, Math.min(5, Number(d.progress.maxUnlockedStage) || 1));
+        nextMaxStage = Math.max(1, Math.min(4, Number(d.progress.maxUnlockedStage) || 1));
       }
-      if (nextS5) nextMaxStage = 5;
+      if (nextS5) nextMaxStage = 4;
       try {
         window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ maxUnlockedStage: nextMaxStage }));
         if (nextS5) window.localStorage.setItem(STAGE5_UNLOCK_KEY, '1');
@@ -857,7 +842,7 @@
     }
 
     // ======================================================================
-    // Settings Tab: Slide Switches (Volume, 1-Char Hint, Hardcore, Device Switch)
+    // Settings Tab: Slide Switches (Volume, Calm BGM, 1-Char Hint, Hardcore)
     // ======================================================================
     const supportsNativeSwitch = 'switch' in HTMLInputElement.prototype;
     let currentSettings = loadSettings();
@@ -943,22 +928,9 @@
             soundEnabled: `音量：${input.checked ? 'オン' : 'オフ'}`,
             calmPlayMusic: `穏やかな音楽でクイズをプレイ：${input.checked ? 'オン' : 'オフ'}`,
             oneCharHint: `1文字ヒント表示：${input.checked ? 'オン' : 'オフ'}`,
-            hardcore: `ハードコア：${input.checked ? 'オン（ワンミス即敗北）' : 'オフ'}`
+            hardcore: `ワンライフ：${input.checked ? 'オン（ワンミス即敗北）' : 'オフ'}`
           };
           announceSettingChange(labels[settingKey] || '');
-          return;
-        }
-
-        const deviceTarget = input.getAttribute('data-device-target');
-        if (deviceTarget && input.checked) {
-          announceSettingChange(deviceTarget === 'pc' ? 'PC版へ切り替えます…' : 'スマホ版へ切り替えます…');
-          setTimeout(() => {
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'scp-switch-device', target: deviceTarget }, '*');
-            } else {
-              window.location.href = deviceTarget === 'pc' ? './index.html?device=pc' : './index.html?device=mobile';
-            }
-          }, 220);
         }
       });
     });

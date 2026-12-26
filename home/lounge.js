@@ -2,7 +2,7 @@
    SCP QUIZ ROYALE — LOUNGE Screen Builder & Fade-Out / Fade-In Transition
    - Default: All 4 difficulty playing cards start face-down (dark navy/gold).
      Clicking a card flips it to ivory-white to show active selection.
-   - 4 Casino Chips (5, 10 crimson red; 20, 30 navy & gold) with golden halo.
+   - 4 Casino Chips (5, 10 crimson red; 15, 20 navy & gold) with golden halo.
    - Smooth fade-out -> fade-in transition between Home and Lounge screens
      with accessible focus routing (Modern Web Guidance).
    ========================================================================== */
@@ -51,8 +51,8 @@
   const QUESTION_CHIPS = [
     { count: 5,  theme: 'red'  },
     { count: 10, theme: 'red'  },
-    { count: 20, theme: 'navy' },
-    { count: 30, theme: 'navy' }
+    { count: 15, theme: 'navy' },
+    { count: 20, theme: 'navy' }
   ];
 
   function createOrnamentHTML(titleText) {
@@ -382,7 +382,7 @@
       });
     });
 
-    // Wire Question Count Casino Chips (5, 10, 20, 30)
+    // Wire Question Count Casino Chips (5, 10, 15, 20)
     const chipLabels = Array.from(loungeEl.querySelectorAll('.lounge-chip'));
     chipLabels.forEach((label) => {
       const radio = label.querySelector('input[type="radio"]');

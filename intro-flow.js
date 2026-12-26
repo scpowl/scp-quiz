@@ -64,6 +64,9 @@
           <button id="intro-btn-go" class="intro-go-trigger" type="button" aria-label="タイトル画面へ進む">GO</button>
         </div>
       </div>
+      <footer class="intro-sound-license" aria-label="効果音ライセンス表示">
+        効果音提供　オトロジック(<a class="intro-license-link" href="https://otologic.jp" target="_blank" rel="noopener noreferrer">https://otologic.jp</a>)
+      </footer>
     `;
   }
 

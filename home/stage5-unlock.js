@@ -420,7 +420,7 @@
           </div>
         </div>
         <div class="s5x-boss-banner" id="s5x-boss-banner">
-          <span class="s5x-banner-stage-pill">STAGE 5</span>
+          <span class="s5x-banner-stage-pill">STAGE 4</span>
           <div class="s5x-banner-title">オール・イン: ジョーカー</div>
         </div>
       </div>
@@ -1081,10 +1081,10 @@
           mobileSlamSlid = true;
           if (typeof setStage5Visible === 'function') setStage5Visible(true, { keepConcealed: false });
           if (typeof unlockStage5Card === 'function') unlockStage5Card();
-          if (typeof focusStage === 'function') focusStage(5, false);
+          if (typeof focusStage === 'function') focusStage(4, false);
         } else {
           if (typeof unlockStage5Card === 'function') unlockStage5Card();
-          if (typeof focusStage === 'function') focusStage(5, true);
+          if (typeof focusStage === 'function') focusStage(4, true);
         }
         const liveCard = getStage5CardEl();
         if (liveCard) {
@@ -1242,15 +1242,15 @@
 
     function enterZeroSecondScroll() {
       if (isMobile) {
-        // Mobile: fast auto-scroll to Stage 4 centered; Stage 5 slides in right at 08.8s slam!
+        // Mobile: fast auto-scroll to Stage 3 centered; Stage 4 (Joker) slides in right at 08.8s slam!
         if (typeof setStage5Visible === 'function') setStage5Visible(false, { keepConcealed: true });
-        if (typeof focusStage === 'function') focusStage(4, false);
+        if (typeof focusStage === 'function') focusStage(3, false);
       } else {
-        // PC: allocate Stage 5's empty right slot (card concealed invisible!) & fast auto-scroll to S3 | S4 | [empty S5]!
+        // PC: allocate Stage 4 (Joker)'s empty right slot (card concealed invisible!) & fast auto-scroll to S2 | S3 | [empty S4]!
         if (typeof setStage5Visible === 'function') setStage5Visible(true, { keepConcealed: true });
         const card = getStage5CardEl();
         if (card) card.classList.add('is-s5x-concealed');
-        if (typeof focusStage === 'function') focusStage(5, false);
+        if (typeof focusStage === 'function') focusStage(4, false);
       }
     }
 
@@ -1301,7 +1301,7 @@
       if (typeof setStage5UnlockedState === 'function') setStage5UnlockedState(true);
       if (typeof setStage5Visible === 'function') setStage5Visible(true, { keepConcealed: false });
       if (typeof unlockStage5Card === 'function') unlockStage5Card();
-      if (typeof focusStage === 'function') focusStage(5, true);
+      if (typeof focusStage === 'function') focusStage(4, true);
 
       isRunning = false;
       resetVisualNodes();

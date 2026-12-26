@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 756 1344" width="756" height="1344" fill="none">
+  <defs>
+    <g id="finish-index-sp">
+      <path fill="#0b0d14" d="
+        M -26 0 H 28 V 20 H 22 C 21 12 17 8 10 8 H -4 V 36 H 11 C 15 36 17 33 17.5 28 H 23 V 50 H 17.5 C 17 45 15 42 11 42 H -4 V 74 H 5 V 80 H -26 V 74 H -18 V 6 H -26 Z
+      "/>
+      <path fill="#0b0d14" d="
+        M 0 94
+        C -8 108 -30 125 -30 142
+        C -30 153 -22 159 -13 159
+        C -7 159 -3 156 -2 151
+        C -3 160 -6 166 -13 170
+        H 13
+        C 6 166 3 160 2 151
+        C 3 156 7 159 13 159
+        C 22 159 30 153 30 142
+        C 30 125 8 108 0 94 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Royal Navy Border (Mobile 9:16; sits behind the overlapping FINISH! ribbon) -->
+  <path
+    d="M 134 108 H 652 V 1106"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 622 1236 H 102 V 238"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left F + Spade -->
+  <use href="#finish-index-sp" transform="translate(76, 54)" />
+
+  <!-- Bottom-Right Inverted F + Spade -->
+  <use href="#finish-index-sp" transform="translate(680, 1290) rotate(180)" />
+</svg>

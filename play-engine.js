@@ -44,10 +44,23 @@
   const TYPEWRITER_STAGGER_MS = 52;
   const TYPEWRITER_CHAR_ANIM_MS = 85;
 
-  // Per-question automatic time limit: 5 seconds per answer character
+  // Display numeric answers as natural numbers (e.g. "4.0" -> "4"),
+  // while keeping raw decimal values intact for internal answer matching.
+  function formatDisplayAnswer(answerStr) {
+    const raw = String(answerStr == null ? '' : answerStr).trim();
+    if (/^\d+\.\d+$/.test(raw)) {
+      const num = Number(raw);
+      if (Number.isFinite(num)) {
+        return String(Math.round(num));
+      }
+    }
+    return raw;
+  }
+
+  // Per-question automatic time limit: 5 seconds per answer character, minimum 30 seconds
   function getQuestionTimeLimit(question) {
-    const len = Array.from(String((question && question.answer) || '')).length;
-    return Math.max(1, len) * 5;
+    const len = Array.from(formatDisplayAnswer(question && question.answer)).length;
+    return Math.max(30, Math.max(1, len) * 5);
   }
 
   // Exact typewriter display duration for a question's full text (ms)
@@ -57,12 +70,21 @@
     return (len - 1) * TYPEWRITER_STAGGER_MS + TYPEWRITER_CHAR_ANIM_MS;
   }
 
+  const STAGE5_PASS_LIMIT = 3;
+  const JOKER_STAGE_ID = 4;
+
+  const STAGE4_ALL_DIFF_WEIGHTS = Object.freeze({
+    '低': 0.20,
+    '中': 0.40,
+    '難': 0.25,
+    '激難': 0.15,
+  });
+
   const STAGES = [
-    { id: 1, label: 'STAGE 1', name: 'ファースト・ハンド', questionCount: 10, difficulties: ['低'] },
-    { id: 2, label: 'STAGE 2', name: 'ジャック・カルテット', questionCount: 20, difficulties: ['低', '中'] },
-    { id: 3, label: 'STAGE 3', name: 'クイーン・ティータイム', questionCount: 20, difficulties: ['中', '難', '激難'] },
-    { id: 4, label: 'STAGE 4', name: 'ロイヤル・フラッシュ', questionCount: 20, difficulties: ['難', '激難'] },
-    { id: 5, label: 'STAGE 5', name: 'オール・イン: ジョーカー', questionCount: 20, difficulties: null },
+    { id: 1, label: 'STAGE 1', name: 'ジャック・カルテット', targetCorrect: 5,  questionCount: 5,  difficulties: ['低'], difficultyWeights: null },
+    { id: 2, label: 'STAGE 2', name: 'クイーン・ティータイム', targetCorrect: 10, questionCount: 10, difficulties: ['低', '中'], difficultyWeights: { '低': 0.60, '中': 0.40 } },
+    { id: 3, label: 'STAGE 3', name: 'ロイヤル・フラッシュ', targetCorrect: 5,  questionCount: 5,  difficulties: ['中', '難', '激難'], difficultyWeights: { '中': 0.50, '難': 0.30, '激難': 0.20 } },
+    { id: 4, label: 'STAGE 4', name: 'オール・イン: ジョーカー', targetCorrect: null, questionCount: 20, difficulties: null, difficultyWeights: STAGE4_ALL_DIFF_WEIGHTS },
   ];
 
   const LOUNGE_DIFF_FILTERS = {
@@ -70,6 +92,13 @@
     normal: ['低', '中'],
     hard: ['難', '激難'],
     all: null,
+  };
+
+  const LOUNGE_DIFF_WEIGHTS = {
+    easy: null,
+    normal: null,
+    hard: null,
+    all: STAGE4_ALL_DIFF_WEIGHTS,
   };
 
   function getFilteredQuestions(allowedDifficulties) {
@@ -99,9 +128,9 @@
     const difficulty = LOUNGE_DIFF_LABELS[rawDiff] ? rawDiff : 'easy';
     const difficultyLabel = String(cfg.difficultyLabel || LOUNGE_DIFF_LABELS[difficulty]).toUpperCase();
     const parsedCount = Number(cfg.questionCount);
-    const questionCount = [5, 10, 20, 30].includes(parsedCount)
+    const questionCount = [5, 10, 15, 20].includes(parsedCount)
       ? parsedCount
-      : Math.max(1, Math.min(30, Number.isFinite(parsedCount) ? Math.round(parsedCount) : 10));
+      : Math.max(1, Math.min(20, Number.isFinite(parsedCount) ? Math.round(parsedCount) : 10));
     return { difficulty, difficultyLabel, questionCount };
   }
 
@@ -138,7 +167,7 @@
         }
       }
     } catch (_) {}
-    if (isStage5Unlocked()) maxStage = Math.max(maxStage, 5);
+    if (isStage5Unlocked()) maxStage = Math.max(maxStage, JOKER_STAGE_ID);
     return maxStage;
   }
 
@@ -200,7 +229,7 @@
         ok: Boolean(isCorrect),
         q: String(question || ''),
         you: String(userAnswer || ''),
-        ans: String(correctAnswer || ''),
+        ans: formatDisplayAnswer(correctAnswer),
       });
       if (history.length > 300) history.length = 300;
       window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
@@ -348,6 +377,97 @@
       .replace(/ゔ/g, 'ぶ');
   }
 
+  // Per-character reading tables (preserves all existing question-specific readings!)
+  const LATIN_CHAR_READINGS = {
+    a: ['ええ', 'えい', 'えー'],
+    b: ['びー', 'びい', 'びぃ'],
+    c: ['しー', 'しぃ', 'しい'],
+    d: ['でー', 'でぃー', 'でえ', 'でぇ', 'でぃ', 'でぃい'],
+    e: ['いー', 'いい', 'いぃ'],
+    f: ['えふ'],
+    g: ['じー', 'じぃ', 'じい'],
+    h: ['えいち', 'えっち'],
+    i: ['あい'],
+    j: ['じぇい', 'じぇー', 'じぇえ'],
+    k: ['けー', 'けい', 'けえ'],
+    l: ['える'],
+    m: ['えむ'],
+    n: ['えぬ'],
+    o: ['おー', 'おお', 'おう', 'おぉ'],
+    p: ['ぴー', 'ぴぃ', 'ぴい'],
+    q: ['きゅー', 'きゅう'],
+    r: ['あーる'],
+    s: ['えす'],
+    t: ['てぃー', 'てぃい'],
+    u: ['ゆー', 'ゆう'],
+    v: ['ゔぃー', 'ぶい', 'ぶぃー', 'ゔぃい', 'ぶぃい'],
+    w: ['だぶりゅー', 'だぶりゅう', 'だぶる'],
+    x: ['えっくす', 'えくす'],
+    y: ['わい'],
+    z: ['ぜっと', 'じぃー', 'ずぃー', 'ずぃい', 'じぃい'],
+  };
+
+  const DIGIT_CHAR_READINGS = {
+    '0': ['ぜろ', 'れい', 'まる'],
+    '1': ['いち', 'わん'],
+    '2': ['に', 'つー', 'とぅー', 'つう', 'とぅう'],
+    '3': ['さん', 'すりー', 'すりぃ', 'み'],
+    '4': ['よん', 'し', 'ふぉー', 'ふぉう', 'ふぉお'],
+    '5': ['ご', 'ごー', 'ごう', 'ふぁいぶ'],
+    '6': ['ろく', 'む', 'しっくす'],
+    '7': ['なな', 'しち', 'せぶん'],
+    '8': ['はち', 'や', 'えいと'],
+    '9': ['きゅう', 'きゅー', 'く', 'ないん'],
+  };
+
+  const CHAR_READING_MAP = Object.assign({}, LATIN_CHAR_READINGS, DIGIT_CHAR_READINGS);
+  const CHAR_READING_MAP_PHON = {};
+  Object.keys(CHAR_READING_MAP).forEach((ch) => {
+    const raw = CHAR_READING_MAP[ch];
+    const seen = new Set();
+    const list = [];
+    for (let i = 0; i < raw.length; i++) {
+      const p = phoneticNorm(raw[i]);
+      if (!seen.has(p)) {
+        seen.add(p);
+        list.push(p);
+      }
+    }
+    CHAR_READING_MAP_PHON[ch] = list;
+  });
+
+  const HAS_ALNUM_RE = /[a-z0-9]/;
+
+  function findCharExpandedEndPositions(target, startPos, variant, usePhonetic) {
+    const vLen = variant.length;
+    const tLen = target.length;
+    const charMap = usePhonetic ? CHAR_READING_MAP_PHON : CHAR_READING_MAP;
+    let curPositions = new Set([startPos]);
+
+    for (let ci = 0; ci < vLen; ci++) {
+      const ch = variant[ci];
+      const readings = charMap[ch];
+      const nextPositions = new Set();
+      curPositions.forEach((p) => {
+        if (p < tLen && target[p] === ch) {
+          nextPositions.add(p + 1);
+        }
+        if (readings) {
+          for (let ri = 0; ri < readings.length; ri++) {
+            const rd = readings[ri];
+            if (target.startsWith(rd, p)) {
+              nextPositions.add(p + rd.length);
+            }
+          }
+        }
+      });
+      if (nextPositions.size === 0) return null;
+      curPositions = nextPositions;
+    }
+
+    return curPositions;
+  }
+
   function compileSlotVariants(slot, usePhonetic) {
     const rawList = typeof slot === 'string'
       ? [slot]
@@ -370,7 +490,7 @@
 
   /**
    * Memoized DP word-level matcher: accepts any valid combination of per-word
-   * spelling/reading variants (e.g. mixed Kanji + Kana + English) in O(L * K).
+   * spelling/reading variants (including per-character Latin/digit readings) in O(L * K).
    */
   function matchWordSlots(normInput, slots, usePhonetic = false) {
     if (!normInput || !Array.isArray(slots) || slots.length === 0) return false;
@@ -399,6 +519,18 @@
             ok = true;
             break;
           }
+          if (HAS_ALNUM_RE.test(v)) {
+            const endPositions = findCharExpandedEndPositions(target, pos, v, usePhonetic);
+            if (endPositions) {
+              for (const endPos of endPositions) {
+                if (dp(endPos, idx + 1)) {
+                  ok = true;
+                  break;
+                }
+              }
+              if (ok) break;
+            }
+          }
         }
       }
       memo.set(key, ok);
@@ -416,6 +548,11 @@
 
     const normAns = normalizeAnswer(question.answer);
     if (normUser === normAns || phonUser === phoneticNorm(normAns)) return true;
+    if (HAS_ALNUM_RE.test(normAns)) {
+      if (matchWordSlots(normUser, [normAns], false) || matchWordSlots(normUser, [normAns], true)) {
+        return true;
+      }
+    }
 
     if (Array.isArray(question.w) && question.w.length > 0) {
       if (matchWordSlots(normUser, question.w, false) || matchWordSlots(normUser, question.w, true)) {
@@ -444,7 +581,7 @@
 
   function formatAnswerCutinSub(question) {
     if (!question) return '';
-    const ans = String(question.answer || '');
+    const ans = formatDisplayAnswer(question.answer);
     const rd = String(question.reading || '');
     if (rd && normalizeAnswer(rd) !== normalizeAnswer(ans) && (ans.length + rd.length) <= 28) {
       return `${ans}（${rd}）`;
@@ -453,8 +590,9 @@
   }
 
   function pickFairHintCharIndex(answerStr) {
-    const chars = Array.from(String(answerStr || ''));
-    if (chars.length === 0) return -1;
+    const chars = Array.from(formatDisplayAnswer(answerStr));
+    // Disable 1-character hint when the answer itself is only 1 character long
+    if (chars.length <= 1) return -1;
     const meaningful = [];
     for (let i = 0; i < chars.length; i++) {
       if (normalizeAnswer(chars[i]).length > 0) meaningful.push(i);
@@ -514,6 +652,9 @@
         }
       }
       stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
+      if (session.active && gameSettings.oneCharHint) {
+        session.usedOneCharHint = true;
+      }
       if (session.active && session.deck.length > 0) {
         const q = currentQuestion();
         if (q) renderAnswerCircles(q.answer, session.hintCharIndex);
@@ -584,6 +725,9 @@
       isTransitioning: false,
       isLounge: false,
       isEndless: false,
+      targetCorrect: 5,
+      stage5PassUsed: 0,
+      stage5PassCooldown: false,
       loungeDifficulty: 'easy',
       loungeDifficultyLabel: 'EASY',
       loungeQuestionCount: 10,
@@ -592,6 +736,9 @@
       index: 0,
       answeredCount: 0,
       correctCount: 0,
+      passCount: 0,
+      usedOneCharHint: false,
+      startedOneLife: false,
       streak: 0,
       maxHearts: MAX_HEARTS,
       hearts: MAX_HEARTS,
@@ -794,12 +941,53 @@
     // -----------------------------------------------------------------------
     // Deck & HUD rendering
     // -----------------------------------------------------------------------
-    function buildDeck(overrideCount = null, allowedDifficulties = null) {
-      const pool = getFilteredQuestions(allowedDifficulties);
-      if (pool.length === 0) return [];
+    function buildDeck(overrideCount = null, allowedDifficulties = null, difficultyWeights = null, excludeIds = null) {
       const stageMeta = getStageMeta(currentStageId);
       const defaultCount = stageMeta.questionCount || 10;
       const targetCount = Math.max(1, Number(overrideCount) || defaultCount);
+
+      if (difficultyWeights && typeof difficultyWeights === 'object') {
+        const bank = getQuestionBank();
+        const entries = Object.entries(difficultyWeights)
+          .filter(([, w]) => Number.isFinite(w) && w > 0)
+          .map(([diff, weight]) => {
+            const fullPool = bank.filter((item) => item.difficulty === diff);
+            const unusedPool = excludeIds && excludeIds.size > 0
+              ? fullPool.filter((item) => !excludeIds.has(item.id))
+              : fullPool;
+            return {
+              diff,
+              weight,
+              fullPool,
+              queue: shuffle(unusedPool.length > 0 ? unusedPool : fullPool),
+            };
+          })
+          .filter((e) => e.fullPool.length > 0);
+
+        const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
+        if (entries.length > 0 && totalWeight > 0) {
+          const deck = [];
+          for (let i = 0; i < targetCount; i++) {
+            let roll = Math.random() * totalWeight;
+            let chosen = entries[entries.length - 1];
+            for (const entry of entries) {
+              roll -= entry.weight;
+              if (roll <= 0) {
+                chosen = entry;
+                break;
+              }
+            }
+            if (chosen.queue.length === 0) {
+              chosen.queue = shuffle(chosen.fullPool);
+            }
+            deck.push(chosen.queue.pop());
+          }
+          return deck;
+        }
+      }
+
+      const pool = getFilteredQuestions(allowedDifficulties);
+      if (pool.length === 0) return [];
       const deck = shuffle(pool);
       while (deck.length < targetCount) {
         deck.push(...shuffle(pool));
@@ -807,10 +995,90 @@
       return deck.slice(0, targetCount);
     }
 
+    function updateGoalGauge(pulseCrown = false) {
+      const bar = $('hud-goal-bar');
+      const prog = $('quiz-goal-progress');
+      const countEl = $('hud-goal-count');
+      if (!bar) return;
+      const hasGoal = !session.isLounge && !session.isEndless && Number.isFinite(session.targetCorrect) && session.targetCorrect > 0;
+      bar.hidden = !hasGoal;
+      bar.setAttribute('aria-hidden', String(!hasGoal));
+      if (!hasGoal) return;
+
+      const target = session.targetCorrect;
+      const cur = Math.max(0, Math.min(target, session.correctCount));
+      if (prog) {
+        prog.max = target;
+        prog.value = cur;
+        prog.setAttribute('aria-label', `勝利条件まで ${cur} / ${target} 問正解`);
+      }
+      if (countEl) {
+        countEl.textContent = `${cur}/${target}`;
+      }
+      bar.classList.toggle('is-goal-complete', cur >= target);
+      if (pulseCrown) {
+        bar.classList.remove('is-goal-pulse');
+        void bar.offsetWidth;
+        bar.classList.add('is-goal-pulse');
+        setTimeout(() => bar.classList.remove('is-goal-pulse'), 520);
+      }
+    }
+
+    function updatePassButtonUI({ playLockAnim = false } = {}) {
+      const passBtn = $('btn-pass-question');
+      const hintEl = $('pass-btn-hint');
+      if (!passBtn) return;
+
+      const isStage5 = session.isEndless;
+      const isJokerLocked = Boolean(isStage5 && session.stage5PassCooldown);
+      const remainingPasses = Math.max(0, STAGE5_PASS_LIMIT - (session.stage5PassUsed || 0));
+
+      passBtn.dataset.passState = isJokerLocked ? 'joker-locked' : 'ready';
+      passBtn.classList.toggle('is-stage5-pass', isStage5);
+      passBtn.classList.toggle('is-joker-locked', isJokerLocked);
+      passBtn.setAttribute('aria-disabled', isJokerLocked ? 'true' : 'false');
+
+      const pips = passBtn.querySelectorAll('.pass-pip');
+      pips.forEach((pip, idx) => {
+        const avail = !isJokerLocked && idx < remainingPasses;
+        pip.classList.toggle('is-available', avail);
+        pip.classList.toggle('is-used', !avail);
+      });
+
+      if (isJokerLocked) {
+        passBtn.setAttribute('aria-label', 'パス封印中（ジョーカーのいたずらによりこの問題はパス不可）');
+        if (hintEl) hintEl.textContent = 'ジョーカーのいたずらにより、この問題はパスできません。次の問題で解除されます。';
+        if (playLockAnim) {
+          passBtn.classList.remove('is-joker-slam');
+          void passBtn.offsetWidth;
+          passBtn.classList.add('is-joker-slam');
+          setTimeout(() => passBtn.classList.remove('is-joker-slam'), 520);
+        }
+      } else if (isStage5) {
+        passBtn.setAttribute('aria-label', `この問題をパス（クールタイムまであと${remainingPasses}回）`);
+        if (hintEl) hintEl.textContent = `ライフ消費なしでパス可能。残り${remainingPasses}回使うと次の1問はパス封印されます。`;
+      } else {
+        passBtn.setAttribute('aria-label', 'この問題をパス（ライフ消費なし）');
+        if (hintEl) hintEl.textContent = 'ライフ消費なしで次の問題へ進みます。';
+      }
+    }
+
+    function triggerJokerPassTaunt() {
+      const passBtn = $('btn-pass-question');
+      if (passBtn) {
+        passBtn.classList.remove('is-joker-taunt');
+        void passBtn.offsetWidth;
+        passBtn.classList.add('is-joker-taunt');
+        setTimeout(() => passBtn.classList.remove('is-joker-taunt'), 420);
+      }
+      announceLiveStatus('ジョーカーのいたずらにより、この問題はパスできません。次の問題で解除されます。');
+    }
+
     function applyPlayModeUI() {
       stageEl.classList.toggle('is-lounge-play', session.isLounge);
       stageEl.classList.toggle('is-endless-play', session.isEndless);
       stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
+      stageEl.classList.toggle('has-goal-gauge', !session.isLounge && !session.isEndless);
       const loungePill = $('hud-lounge-pill');
       if (loungePill) {
         loungePill.classList.toggle('hidden', !session.isLounge);
@@ -821,13 +1089,8 @@
           loungePill.setAttribute('aria-label', `ラウンジ ${session.loungeDifficultyLabel}`);
         }
       }
-      const passBtn = $('btn-pass-question');
-      if (passBtn) {
-        passBtn.setAttribute(
-          'aria-label',
-          session.isLounge ? 'この問題をパス' : 'この問題をパス（ライフを1消費）'
-        );
-      }
+      updateGoalGauge(false);
+      updatePassButtonUI();
     }
 
     function currentQuestion() {
@@ -838,13 +1101,24 @@
       const total = session.deck.length;
       const qText = $('quiz-progress-badge');
       if (qText) {
-        qText.textContent = session.isEndless
-          ? `Q ${session.index + 1} / ∞`
-          : `Q ${session.index + 1} / ${total}`;
+        if (session.isEndless) {
+          qText.textContent = `Q ${session.index + 1} / ∞`;
+        } else if (session.isLounge) {
+          qText.textContent = `Q ${session.index + 1} / ${total}`;
+        } else {
+          qText.textContent = `Q ${session.index + 1}`;
+        }
       }
 
+      updateGoalGauge(false);
+
       const dotsWrap = $('hud-progress-dots');
-      if (!dotsWrap || session.isEndless) return; // Mobile & Stage 5 Endless have no progress dots
+      if (!dotsWrap) return;
+      // Show compact progress dots ONLY in Lounge (fixed question count); Stage 1-4 uses top gold crown gauge!
+      if (!session.isLounge) {
+        dotsWrap.innerHTML = '';
+        return;
+      }
       dotsWrap.classList.toggle('is-many', total > 6);
       dotsWrap.classList.toggle('is-very-many', total > 12);
       dotsWrap.innerHTML = '';
@@ -909,9 +1183,9 @@
     function renderAnswerCircles(answerStr, hintIdx = -1) {
       const wrap = $('answer-slots-circles');
       if (!wrap) return;
-      const chars = Array.from(String(answerStr || ''));
+      const chars = Array.from(formatDisplayAnswer(answerStr));
       const len = chars.length;
-      const showHint = Boolean(gameSettings.oneCharHint && len > 0 && hintIdx >= 0 && hintIdx < len);
+      const showHint = Boolean(gameSettings.oneCharHint && len > 1 && hintIdx >= 0 && hintIdx < len);
       const hintChar = showHint ? chars[hintIdx] : '';
 
       wrap.setAttribute(
@@ -1057,16 +1331,6 @@
       };
 
       session.autoScrollRafId = requestAnimationFrame(step);
-    }
-
-    function revealFullQuestionImmediately() {
-      const container = $('quiz-question-text');
-      if (!container || cardPhysics.state !== 'front') return;
-      stopQuestionAutoScroll();
-      container.classList.add('is-instant');
-      if (session.isReading && session.active && !session.isPaused && !session.isTransitioning) {
-        finishQuestionReading();
-      }
     }
 
     function recordReadingElapsed() {
@@ -1255,6 +1519,9 @@
       session.answeredCount += 1;
       session.streak = 0;
       session.hearts -= 1;
+      if (session.isEndless && session.stage5PassCooldown) {
+        session.stage5PassCooldown = false;
+      }
       session.results[session.index] = 'wrong';
       if (q) {
         persistQuizAnswerRecord({
@@ -1320,21 +1587,21 @@
       const hud = $('cutin-meta-hud');
       const badge = $('cutin-badge');
       const subEl = $('cutin-sub');
-      const modeName = isCorrect ? 'correct' : 'wrong';
+      const modeName = isPass ? 'pass' : (isCorrect ? 'correct' : 'wrong');
       const plan = (CutinEngine.PLAN && CutinEngine.PLAN[modeName]) || { duration: 1.2, hudReveal: 0.35 };
       const dur = typeof CutinEngine.getDuration === 'function' ? CutinEngine.getDuration(modeName) : plan.duration;
       const hudReveal = typeof CutinEngine.getHudReveal === 'function' ? CutinEngine.getHudReveal(modeName) : plan.hudReveal;
 
       if (hud) {
-        hud.classList.remove('visible', 'is-correct', 'is-wrong');
+        hud.classList.remove('visible', 'is-correct', 'is-wrong', 'is-pass');
         hud.style.opacity = '';
-        hud.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+        hud.classList.add(modeName === 'pass' ? 'is-pass' : (isCorrect ? 'is-correct' : 'is-wrong'));
       }
       if (badge) {
         if (badgeText) {
           badge.textContent = badgeText;
-          badge.classList.remove('hidden', 'is-correct', 'is-wrong');
-          badge.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+          badge.classList.remove('hidden', 'is-correct', 'is-wrong', 'is-pass');
+          badge.classList.add(modeName === 'pass' ? 'is-pass' : (isCorrect ? 'is-correct' : 'is-wrong'));
         } else {
           badge.textContent = '';
           badge.classList.add('hidden');
@@ -1342,7 +1609,7 @@
       }
       if (subEl) subEl.textContent = sub ? `正解：${sub}` : '';
 
-      if (!isCorrect) {
+      if (!isCorrect && !isPass) {
         const vig = $('damage-vignette');
         if (vig) {
           vig.classList.remove('active');
@@ -1463,7 +1730,10 @@
               input.focus({ preventScroll: true });
             }
           }
-          if (passBtn) passBtn.disabled = false;
+          if (passBtn) {
+            passBtn.disabled = false;
+            updatePassButtonUI({ playLockAnim: Boolean(session.isEndless && session.stage5PassCooldown) });
+          }
 
           syncVisualViewport();
         });
@@ -1496,6 +1766,7 @@
         input.disabled = true;
       }
       if (passBtn) passBtn.disabled = true;
+      updatePassButtonUI();
       updateInputErrorState('none');
 
       // Start strictly face-down
@@ -1527,10 +1798,9 @@
 
       gameSettings = loadGameSettings();
       const stageMeta = getStageMeta(currentStageId);
-      const isStage5Endless = stageMeta.id === 5;
-      const targetCount = isStage5Endless
-        ? Math.min(50, Math.max(20, getQuestionBank().length))
-        : stageMeta.questionCount;
+      const isStage5Endless = stageMeta.id === JOKER_STAGE_ID;
+      const poolLen = getFilteredQuestions(stageMeta.difficulties).length;
+      const initialBufferCount = Math.min(50, Math.max(25, poolLen));
       const maxH = getMaxHearts();
       session.active = true;
       session.isPaused = false;
@@ -1539,11 +1809,17 @@
       session.isTransitioning = Boolean(keepPlayCurtain);
       session.isLounge = false;
       session.isEndless = isStage5Endless;
-      session.deck = buildDeck(targetCount, stageMeta.difficulties);
+      session.targetCorrect = isStage5Endless ? null : stageMeta.targetCorrect;
+      session.stage5PassUsed = 0;
+      session.stage5PassCooldown = false;
+      session.deck = buildDeck(initialBufferCount, stageMeta.difficulties, stageMeta.difficultyWeights);
       session.results = new Array(session.deck.length).fill(null);
       session.index = 0;
       session.answeredCount = 0;
       session.correctCount = 0;
+      session.passCount = 0;
+      session.usedOneCharHint = Boolean(gameSettings.oneCharHint);
+      session.startedOneLife = Boolean(gameSettings.hardcore);
       session.streak = 0;
       session.maxHearts = maxH;
       session.hearts = maxH;
@@ -1591,14 +1867,24 @@
       session.isTransitioning = Boolean(keepPlayCurtain);
       session.isLounge = true;
       session.isEndless = false;
+      session.targetCorrect = null;
+      session.stage5PassUsed = 0;
+      session.stage5PassCooldown = false;
       session.loungeDifficulty = normalized.difficulty;
       session.loungeDifficultyLabel = normalized.difficultyLabel;
       session.loungeQuestionCount = normalized.questionCount;
-      session.deck = buildDeck(normalized.questionCount, LOUNGE_DIFF_FILTERS[normalized.difficulty]);
+      session.deck = buildDeck(
+        normalized.questionCount,
+        LOUNGE_DIFF_FILTERS[normalized.difficulty],
+        LOUNGE_DIFF_WEIGHTS[normalized.difficulty]
+      );
       session.results = new Array(session.deck.length).fill(null);
       session.index = 0;
       session.answeredCount = 0;
       session.correctCount = 0;
+      session.passCount = 0;
+      session.usedOneCharHint = Boolean(gameSettings.oneCharHint);
+      session.startedOneLife = false;
       session.streak = 0;
       session.hearts = 99;
       session.remainingSeconds = 0;
@@ -1622,15 +1908,34 @@
     function advanceQuestion() {
       session.index += 1;
       if (session.isEndless) {
-        // Stage 5 Endless: keep appending fresh shuffled questions from the full bank until hearts hit 0!
+        // Stage 4 Endless: keep appending fresh weighted questions until hearts hit 0!
         if (session.index >= session.deck.length) {
-          const more = shuffle(getQuestionBank()).slice(0, 50);
+          const stageMeta = getStageMeta(currentStageId);
+          const seenIds = new Set(session.deck.map((q) => q && q.id).filter(Boolean));
+          const more = buildDeck(50, stageMeta.difficulties, stageMeta.difficultyWeights, seenIds);
           session.deck.push(...more);
           session.results.push(...new Array(more.length).fill(null));
         }
         loadQuestion(180);
         return;
       }
+      if (!session.isLounge) {
+        // Stage 1-3: Win upon reaching targetCorrect; otherwise keep supplying weighted questions (unlimited passes)
+        if (session.targetCorrect && session.correctCount >= session.targetCorrect) {
+          finishQuiz('clear');
+          return;
+        }
+        if (session.index >= session.deck.length) {
+          const stageMeta = getStageMeta(currentStageId);
+          const seenIds = new Set(session.deck.map((q) => q && q.id).filter(Boolean));
+          const more = buildDeck(40, stageMeta.difficulties, stageMeta.difficultyWeights, seenIds);
+          session.deck.push(...more);
+          session.results.push(...new Array(more.length).fill(null));
+        }
+        loadQuestion(180);
+        return;
+      }
+      // Lounge: fixed selected question count (5 / 10 / 15 / 20)
       if (session.index >= session.deck.length) {
         finishQuiz('clear');
         return;
@@ -1640,6 +1945,11 @@
 
     function handleAnswerSubmit(rawInput, isPass = false) {
       if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
+
+      if (isPass && session.isEndless && session.stage5PassCooldown) {
+        triggerJokerPassTaunt();
+        return;
+      }
 
       const q = currentQuestion();
       const normUser = isPass ? '' : normalizeAnswer(rawInput);
@@ -1664,6 +1974,9 @@
       if (isCorrect) {
         session.correctCount += 1;
         session.streak += 1;
+        if (session.isEndless && session.stage5PassCooldown) {
+          session.stage5PassCooldown = false;
+        }
         session.results[session.index] = 'correct';
         persistQuizAnswerRecord({
           question: q.question,
@@ -1675,13 +1988,57 @@
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
+        updateGoalGauge(true);
         if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
           window.SCPBgm.playSfx('correct');
         }
 
+        const reachedStageGoal = !session.isLounge && !session.isEndless
+          && session.targetCorrect && session.correctCount >= session.targetCorrect;
+
         triggerCutin({
           isCorrect: true,
           sub: formatAnswerCutinSub(q),
+          badgeText: '',
+          onDone: () => {
+            if (reachedStageGoal) {
+              finishQuiz('clear');
+            } else {
+              advanceQuestion();
+            }
+          },
+        });
+      } else if (isPass) {
+        // Passing NEVER reduces hearts; Stage 5 triggers 1-question Joker lock after 3 passes!
+        session.passCount += 1;
+        session.streak = 0;
+        if (session.isEndless) {
+          session.stage5PassUsed += 1;
+          if (session.stage5PassUsed >= STAGE5_PASS_LIMIT) {
+            session.stage5PassUsed = 0;
+            session.stage5PassCooldown = true;
+          }
+        }
+        session.results[session.index] = 'wrong';
+        persistQuizAnswerRecord({
+          question: q.question,
+          userAnswer: 'パス',
+          correctAnswer: q.answer,
+          isCorrect: false,
+          isEndless: session.isEndless,
+          answeredCount: session.answeredCount,
+        });
+        syncRecordsToHomeIframe();
+        updateProgressHUD();
+        updatePassButtonUI();
+        if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+          window.SCPBgm.playSfx('pass');
+        }
+
+        triggerCutin({
+          isCorrect: false,
+          sub: formatAnswerCutinSub(q),
+          isPass: true,
           badgeText: '',
           onDone: () => advanceQuestion(),
         });
@@ -1691,10 +2048,13 @@
           session.hearts -= 1;
           renderHearts();
         }
+        if (session.isEndless && session.stage5PassCooldown) {
+          session.stage5PassCooldown = false;
+        }
         session.results[session.index] = 'wrong';
         persistQuizAnswerRecord({
           question: q.question,
-          userAnswer: isPass ? 'パス' : rawInput.trim(),
+          userAnswer: rawInput.trim(),
           correctAnswer: q.answer,
           isCorrect: false,
           isEndless: session.isEndless,
@@ -1709,8 +2069,8 @@
         triggerCutin({
           isCorrect: false,
           sub: formatAnswerCutinSub(q),
-          isPass,
-          badgeText: isPass ? 'PASS' : 'MISS',
+          isPass: false,
+          badgeText: 'MISS',
           onDone: () => {
             if (!session.isLounge && session.hearts <= 0) {
               finishQuiz('hearts');
@@ -1739,18 +2099,18 @@
       clearTimeout(session.cutinTimerId);
       clearTimeout(session.flipDelayId);
 
-      // Unlock next stage immediately upon clear (Stage 1->2, 2->3, 3->4, 4->5)
+      // Unlock next stage immediately upon clear (Stage 1->2, 2->3, 3->4 Joker)
       const stageMetaAtWin = !session.isLounge ? getStageMeta(currentStageId) : null;
       const isFirstStage4Clear = Boolean(
         stageMetaAtWin
-        && stageMetaAtWin.id === 4
+        && stageMetaAtWin.id === 3
         && reason === 'clear'
         && !isStage5Unlocked()
       );
       if (stageMetaAtWin && reason === 'clear') {
         const nextUnlock = Math.max(loadMaxUnlockedStage(), Math.min(STAGES.length, stageMetaAtWin.id + 1));
         saveMaxUnlockedStage(nextUnlock);
-        if (stageMetaAtWin.id >= 4) {
+        if (stageMetaAtWin.id >= 3) {
           setStage5Unlocked(true);
         }
         syncProgressToHomeIframe();
@@ -1767,12 +2127,18 @@
               session.elapsedSeconds,
               true
             );
+            const loungeTotal = Math.max(1, session.deck.length);
+            const loungePassRate = Math.round((session.passCount / loungeTotal) * 100);
             resultTransition.playDetailDirect({
               isLounge: true,
               difficulty: session.loungeDifficulty,
               difficultyLabel: session.loungeDifficultyLabel,
               correctCount: session.correctCount,
               totalCount: session.deck.length,
+              passCount: session.passCount,
+              passRatePct: loungePassRate,
+              noHintClear: false,
+              oneLifeClear: false,
               timeText: formatTime(session.elapsedSeconds),
               isNewBest,
               onComplete: () => {
@@ -1784,18 +2150,24 @@
 
           const meta = getStageMeta(currentStageId);
 
-          // First-time Stage 4 clear: Stage 5 is ALREADY persisted unlocked at victory;
-          // fade out -> fade in to Stage 5 unlock cinematic -> fade to Stage 4 WIN screen!
+          // First-time Stage 3 clear: Stage 4 (Joker) is ALREADY persisted unlocked at victory;
+          // fade out -> fade in to Stage 4 (Joker) unlock cinematic -> fade to Stage 3 WIN screen!
           if (isFirstStage4Clear) {
+            const totalAnsweredS3 = Math.max(1, session.answeredCount);
+            const passRateS3 = Math.round((session.passCount / totalAnsweredS3) * 100);
             triggerStage5UnlockCinematic({
               withFinishCutin: false,
               stage4WinPayload: {
-                stageId: 4,
+                stageId: 3,
                 stageLabel: meta.label,
                 stageName: meta.name,
                 correctCount: session.correctCount,
-                totalCount: session.deck.length,
-                scoreText: `${session.correctCount} / ${session.deck.length}`,
+                totalCount: totalAnsweredS3,
+                scoreText: `${session.correctCount} / ${totalAnsweredS3}`,
+                passCount: session.passCount,
+                passRatePct: passRateS3,
+                noHintClear: !session.usedOneCharHint,
+                oneLifeClear: Boolean(session.startedOneLife),
                 heartsLeft: session.hearts,
                 maxHearts: session.maxHearts || getMaxHearts(),
                 timeText: formatTime(session.elapsedSeconds),
@@ -1805,23 +2177,28 @@
             return;
           }
 
-          if (meta.id === 5) {
-            // Stage 5 Endless unifies WIN/LOSE into the Joker-King FINISH! screen!
+          if (meta.id === JOKER_STAGE_ID) {
+            // Stage 4 (Joker Endless) unifies WIN/LOSE into the Joker-King FINISH! screen!
             const totalAnswered = Math.max(1, session.answeredCount || session.deck.length);
+            const passRateS4 = Math.round((session.passCount / totalAnswered) * 100);
             const isNewBest = evaluateAndSaveBestRecord(
-              'stage:5',
+              'stage:4',
               session.correctCount,
               session.elapsedSeconds,
               true
             );
             resultTransition.play({
               outcome: 'finish',
-              stageId: 5,
+              stageId: JOKER_STAGE_ID,
               stageLabel: meta.label,
               stageName: meta.name,
               correctCount: session.correctCount,
               totalCount: totalAnswered,
               scoreText: `${session.correctCount} / ${totalAnswered}`,
+              passCount: session.passCount,
+              passRatePct: passRateS4,
+              noHintClear: false,
+              oneLifeClear: false,
               heartsLeft: session.hearts,
               maxHearts: session.maxHearts || getMaxHearts(),
               timeText: formatTime(session.elapsedSeconds),
@@ -1835,6 +2212,8 @@
           }
 
           const outcome = reason === 'clear' ? 'win' : 'lose';
+          const totalAnsweredStage = Math.max(1, session.answeredCount);
+          const passRateStage = Math.round((session.passCount / totalAnsweredStage) * 100);
           const isNewBestStage = outcome === 'win'
             ? evaluateAndSaveBestRecord(
                 `stage:${meta.id}`,
@@ -1849,8 +2228,12 @@
             stageLabel: meta.label,
             stageName: meta.name,
             correctCount: session.correctCount,
-            totalCount: session.deck.length,
-            scoreText: `${session.correctCount} / ${session.deck.length}`,
+            totalCount: totalAnsweredStage,
+            scoreText: `${session.correctCount} / ${totalAnsweredStage}`,
+            passCount: session.passCount,
+            passRatePct: passRateStage,
+            noHintClear: outcome === 'win' && !session.usedOneCharHint,
+            oneLifeClear: outcome === 'win' && Boolean(session.startedOneLife),
             heartsLeft: session.hearts,
             maxHearts: session.maxHearts || getMaxHearts(),
             timeText: formatTime(session.elapsedSeconds),
@@ -2054,14 +2437,6 @@
         }
       });
 
-      // Clicking/tapping the card while typewriter is revealing finishes it instantly
-      const cardSlot = $('card-slot');
-      if (cardSlot) {
-        cardSlot.addEventListener('click', () => {
-          revealFullQuestionImmediately();
-        });
-      }
-
       const input = $('quiz-input');
       if (input) {
         input.addEventListener('focus', () => {
@@ -2128,11 +2503,11 @@
       if (passBtn) {
         passBtn.addEventListener('click', () => {
           if (!session.active || session.isTransitioning || session.isPaused || session.isFlipping) return;
-          if (!session.isLounge && session.hearts === 1) {
-            openPassConfirmModal();
-          } else {
-            handleAnswerSubmit('', true);
+          if (session.isEndless && session.stage5PassCooldown) {
+            triggerJokerPassTaunt();
+            return;
           }
+          handleAnswerSubmit('', true);
         });
       }
 
@@ -2163,6 +2538,10 @@
         session.isTransitioning = false;
         session.isLounge = false;
         session.isEndless = false;
+        session.targetCorrect = 5;
+        session.correctCount = 2;
+        session.stage5PassUsed = 0;
+        session.stage5PassCooldown = false;
         session.deck = Array.from({ length: 10 }, () => demoQ);
         session.results = new Array(10).fill(null);
         session.index = 0;
@@ -2363,10 +2742,10 @@
     let pendingStage4WinPayload = null;
 
     function buildDefaultStage4WinPayload() {
-      const meta = getStageMeta(4);
-      const total = meta.questionCount || 15;
+      const meta = getStageMeta(3);
+      const total = meta.questionCount || 5;
       return {
-        stageId: 4,
+        stageId: 3,
         stageLabel: meta.label,
         stageName: meta.name,
         correctCount: total,
@@ -2374,7 +2753,7 @@
         scoreText: `${total} / ${total}`,
         heartsLeft: getMaxHearts(),
         maxHearts: getMaxHearts(),
-        timeText: '01:20',
+        timeText: '01:00',
         isNewBest: true,
       };
     }
@@ -2405,9 +2784,9 @@
       const cb = stage5UnlockCompleteCb;
       stage5UnlockCompleteCb = null;
 
-      // Transition smoothly via dark fade into Stage 4's WIN screen!
+      // Transition smoothly via dark fade into Stage 3's WIN screen!
       if (winPayload && resultTransition && typeof resultTransition.transitionFadeToWin === 'function') {
-        setActiveStage(4);
+        setActiveStage(3);
         resultTransition.transitionFadeToWin({
           ...winPayload,
           onComplete: () => {
@@ -2547,17 +2926,9 @@
         syncProgressToHomeIframe();
         return;
       }
-      if (e.data.type === 'scp-switch-device') {
-        const nextUrl = new URL(window.location.href);
-        nextUrl.search = '';
-        nextUrl.hash = '';
-        nextUrl.searchParams.set('device', e.data.target === 'pc' ? 'pc' : 'mobile');
-        window.location.href = nextUrl.toString();
-        return;
-      }
       if (e.data.type === 'scp-start-tutorial') {
         if (tutorial && (!resultTransition || resultTransition.state === 'home')) {
-          tutorial.open({ mode: 'full', fromTutorialButton: true });
+          tutorial.open({ mode: 'hub' });
         }
         return;
       }
@@ -2629,7 +3000,7 @@
         tutorial.promptTutorialConfirm('home').then((accepted) => {
           tutorial.markSeen('home');
           if (accepted) {
-            tutorial.open({ mode: 'home' });
+            tutorial.open({ mode: 'hub' });
           }
         });
       };
@@ -2673,7 +3044,7 @@
     if (isSharedResultLink && resultTransition) {
       const modeParam = String(urlParams.get('mode') || 'stage').toLowerCase();
       const isLoungeShared = modeParam === 'lounge';
-      const defaultStageId = modeParam === 'stage5' ? 5 : 2;
+      const defaultStageId = (modeParam === 'stage5' || modeParam === 'joker') ? JOKER_STAGE_ID : 1;
       const resolvedStageId = urlParams.get('stage') ? stageParam : defaultStageId;
       const meta = getStageMeta(resolvedStageId);
       setActiveStage(meta.id);
@@ -2683,7 +3054,11 @@
       });
       const totalVal = urlParams.get('total') ? parseInt(urlParams.get('total'), 10) : 10;
       const correctVal = urlParams.get('correct') ? parseInt(urlParams.get('correct'), 10) : 0;
-      const heartsVal = urlParams.get('hearts') ? parseInt(urlParams.get('hearts'), 10) : 3;
+      const oneLifeShared = urlParams.get('onelife') === '1';
+      const noHintShared = urlParams.get('nohint') === '1';
+      const maxHeartsParam = urlParams.get('maxhearts') ? parseInt(urlParams.get('maxhearts'), 10) : (oneLifeShared ? 1 : 3);
+      const heartsVal = urlParams.get('hearts') ? parseInt(urlParams.get('hearts'), 10) : maxHeartsParam;
+      const passRateParam = urlParams.get('passrate') !== null ? parseInt(urlParams.get('passrate'), 10) : 0;
       const timeVal = urlParams.get('time') || '00:00';
       resultTransition.showDetailImmediate({
         isLounge: isLoungeShared,
@@ -2694,8 +3069,11 @@
         stageName: meta.name,
         correctCount: Number.isFinite(correctVal) ? correctVal : 0,
         totalCount: Number.isFinite(totalVal) ? totalVal : 10,
-        heartsLeft: Number.isFinite(heartsVal) ? heartsVal : 3,
-        maxHearts: 3,
+        passRatePct: Number.isFinite(passRateParam) ? Math.max(0, Math.min(100, passRateParam)) : 0,
+        noHintClear: noHintShared,
+        oneLifeClear: oneLifeShared,
+        heartsLeft: Number.isFinite(heartsVal) ? heartsVal : maxHeartsParam,
+        maxHearts: Number.isFinite(maxHeartsParam) && maxHeartsParam > 0 ? maxHeartsParam : 3,
         timeText: timeVal,
         isNewBest: urlParams.get('newbest') === '1',
       });

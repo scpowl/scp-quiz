@@ -1,12 +1,15 @@
 /* ==========================================================================
-   SCP QUIZ ROYALE — SCENE-TRIGGERED & FULL INTERACTIVE DEMO TUTORIAL ENGINE
+   SCP QUIZ ROYALE — SCENE-TRIGGERED & HUB-SELECTOR INTERACTIVE DEMO TUTORIAL
    - First-visit confirmation <dialog> ("チュートリアルを見ますか？" YES / NO)
-     for 3 branches: Home arrival, first PLAY click, first LOUNGE click
-   - Pressing the bottom-right Tutorial button plays the full walkthrough and
-     marks all first-visit branches as completed
-   - Zero fade on tutorial start / exit (only PLAY confirmation transitions
-     into the actual game via fade-out / fade-in)
-   - Copyable narration text & gradient-free flat vector presentation
+     for 3 branches: Home arrival (opens Hub selector), first PLAY click
+     (Play tutorial only), first LOUNGE click (Lounge tutorial only)
+   - No first-visit prompt when opening the Hamburger Menu
+   - Pressing the bottom-right Tutorial button opens the 2-step Hub selector
+     (Step 1 intro -> Step 2 vertical 4-button topic picker: ホーム画面 / メニュー / プレイ / ラウンジ)
+   - Any topic selected from the Hub is marked seen so its first-visit prompt
+     will not re-trigger on that screen
+   - No closing summary step; final step primary button is "閉じる"
+   - Zero fade on tutorial start / exit; copyable narration text; flat vector UI
    - Underlying live screens remain strictly inert during demo playback
    ========================================================================== */
 
@@ -24,8 +27,8 @@
 
   const CONFIRM_META = {
     home: {
-      badge: 'HOME TUTORIAL',
-      desc: 'ホーム画面とメニューの見方を、実際の画面を動かしながらご案内します。',
+      badge: 'TUTORIAL',
+      desc: '実際の画面を動かしながら、各ボタンや表示の見方をご案内します。',
     },
     play: {
       badge: 'PLAY TUTORIAL',
@@ -37,18 +40,30 @@
     },
   };
 
+  const TOPIC_CHOICES = [
+    { key: 'home', label: 'ホーム画面' },
+    { key: 'menu', label: 'メニュー' },
+    { key: 'play', label: 'プレイ' },
+    { key: 'lounge', label: 'ラウンジ' },
+  ];
+
+  const MENU_OPEN_STEP_IDS = new Set([
+    'menu-tabs',
+    'menu-settings-1',
+    'menu-settings-2',
+    'menu-settings-3',
+  ]);
+
   const ICONS = {
     arrowLeft: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
     arrowRight: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
-    replay: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>',
-    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>',
-    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
   };
 
   function createEmptyProgress() {
     return {
-      fullButtonPressed: false,
       home: false,
+      menu: false,
       play: false,
       lounge: false,
     };
@@ -60,8 +75,8 @@
       if (!raw) return createEmptyProgress();
       const parsed = JSON.parse(raw);
       return {
-        fullButtonPressed: Boolean(parsed.fullButtonPressed),
         home: Boolean(parsed.home),
+        menu: Boolean(parsed.menu),
         play: Boolean(parsed.play),
         lounge: Boolean(parsed.lounge),
       };
@@ -87,7 +102,8 @@
       this.isActive = false;
       this.isSwitching = false;
       this.isPrompting = false;
-      this.currentMode = 'full'; // 'full' | 'home' | 'play' | 'lounge'
+      this.currentMode = 'hub'; // 'hub' | 'home' | 'menu' | 'play' | 'lounge'
+      this.openedFromHub = false;
       this.currentStepIdx = 0;
       this.activeScene = 'home'; // 'home' | 'play' | 'lounge'
       this.stepTimers = [];
@@ -98,37 +114,28 @@
       this.onTutorialDone = null;
       this.confirmResolver = null;
 
-      this.steps = this.buildStepsForMode('full');
+      this.steps = this.buildStepsForMode('hub');
       this.mountDOM();
       this.mountConfirmDialog();
       this.bindEvents();
     }
 
     // -----------------------------------------------------------------------
-    // Persistence API (Branch completion & Tutorial button shortcut)
+    // Persistence API (Per-topic completion — once selected, won't auto-prompt)
     // -----------------------------------------------------------------------
     getProgress() {
       return { ...this.progress };
     }
 
     hasSeen(branch) {
-      if (this.progress.fullButtonPressed) return true;
       return Boolean(this.progress[branch]);
     }
 
     markSeen(branch) {
-      if (branch === 'home' || branch === 'play' || branch === 'lounge') {
+      if (branch === 'home' || branch === 'menu' || branch === 'play' || branch === 'lounge') {
         this.progress[branch] = true;
         saveProgress(this.progress);
       }
-    }
-
-    markFullButtonPressed() {
-      this.progress.fullButtonPressed = true;
-      this.progress.home = true;
-      this.progress.play = true;
-      this.progress.lounge = true;
-      saveProgress(this.progress);
     }
 
     resetProgress() {
@@ -137,35 +144,38 @@
     }
 
     // -----------------------------------------------------------------------
-    // Step Catalog per Mode (full / home / play / lounge)
+    // Step Catalog per Mode (hub / home / menu / play / lounge)
     // -----------------------------------------------------------------------
     getBaseStepLibrary() {
       const isPc = this.device === 'pc';
       return {
-        welcome: {
-          id: 'welcome',
+        hubWelcome: {
+          id: 'hub-welcome',
           scene: 'home',
           section: 'はじめに',
           title: 'ようこそSCP QUIZ ROYALへ！',
-          body: 'このゲームは、トランプのカジノテーブルを舞台にクイズへ挑戦するゲームです。これから実際の画面を動かしながら、各ボタンや表示の見方を順番にご案内します。（チュートリアル中は画面の直接操作はできません）',
+          body: 'ここはSCP財団好きが集う秘密のゲームルーム。\n問題数日本最大のSCPクイズで、SCP知識の限界に挑みましょう。\nこれから実際の画面を動かしながら、各ボタンや表示の見方を順番にご案内します。',
           pos: 'center',
           spot: null,
         },
-        homeHud: {
-          id: 'home-hud',
+        hubSelect: {
+          id: 'hub-select',
           scene: 'home',
-          section: 'ホーム画面',
-          title: 'ランクと進行ゲージ',
-          body: '画面左上には現在のプレイヤーランク、中央には次のランクまでの進行ゲージが表示されます。ステージをクリアしていくことで進行度が上がっていきます。',
-          pos: 'bottom',
-          spot: { source: 'home', selectors: ['.rank-badge', '.progress-track'], pad: 8, radius: 14 },
+          section: 'チュートリアル選択',
+          title: 'チュートリアル選択',
+          body: 'どのチュートリアルを確認しますか？',
+          pos: 'center',
+          spot: null,
+          isTopicSelector: true,
         },
+
+        // --- ホーム画面 (2 steps) ---
         homeStages: {
           id: 'home-stages',
           scene: 'home',
           section: 'ホーム画面',
           title: 'ステージ選択とPLAYボタン',
-          body: '中央のトランプカードから挑戦するステージを選び、「PLAY」ボタンを押すとクイズが始まります。左右に送ることで他のステージも確認できます。',
+          body: '中央のトランプカードから挑戦するステージを選び、「PLAY」ボタンを押すとクイズが始まります。',
           pos: isPc ? 'right' : 'bottom',
           spot: { source: 'home', selectors: ['.stage-card[data-stage-id="1"]'], pad: 8, radius: 14 },
           demo: 'carousel',
@@ -175,47 +185,67 @@
           scene: 'home',
           section: 'ホーム画面',
           title: 'ステージの説明（？ボタン）',
-          body: '各ステージの問題数・推定プレイ時間・詳しいルールは、カード右下の「？」ボタンを押せばいつでも確認できます。読み終わったら「×」ボタンで元のカードに戻ります。',
+          body: '各ステージの詳しいルールは、カード右下の「？」ボタンを押せばいつでも確認できます。読み終わったら「×」ボタンで元のカードに戻ります。',
           pos: isPc ? 'right' : 'bottom',
           spot: { source: 'home', selectors: ['.stage-card[data-stage-id="1"] [data-info-open]'], pad: 10, radius: 999 },
           demo: 'openInfo',
         },
-        homeMenuBtn: {
-          id: 'home-menu-btn',
+
+        // --- メニュー (5 steps) ---
+        menuBtn: {
+          id: 'menu-btn',
           scene: 'home',
-          section: 'ホーム画面',
+          section: 'メニュー',
           title: 'メニューボタン',
           body: '右上の三本線（ハンバーガーメニュー）を押すと、戦績や設定などをまとめたメニューが開きます。',
           pos: 'bottom',
           spot: { source: 'home', selectors: ['.menu-btn'], pad: 10, radius: 999 },
         },
-        homeMenuTabs: {
-          id: 'home-menu-tabs',
+        menuTabs: {
+          id: 'menu-tabs',
           scene: 'home',
           section: 'メニュー',
           title: '戦績・履歴・セーブ・設定',
-          body: 'メニュー内のタブから、「戦績」でこれまでの記録、「履歴」で過去の回答一覧、「セーブ」でデータの出力・入力、「設定」で音量・1文字ヒント表示・ハードコア（1ミス即敗北）・PC／スマホ画面の切替が行えます。',
+          body: '「戦績」でこれまでの記録確認、「履歴」で過去の回答一覧、「セーブ」でデータの出力・入力、「設定」でモードを切り替えたりできます。',
           pos: isPc ? 'left' : 'bottom',
           spot: { source: 'home', selectors: ['.menu-tablist'], pad: 6, radius: 8 },
           demo: 'menuTabs',
         },
-        homeClosing: {
-          id: 'home-closing',
+        menuSettings1: {
+          id: 'menu-settings-1',
           scene: 'home',
-          section: '完了',
-          title: 'ホーム画面の案内は以上です！',
-          body: '挑戦したいステージの「PLAY」ボタンからクイズを始められます。各ステージの詳しい説明は「？」ボタンから確認でき、すべての案内は右下のチュートリアルボタンからいつでも見返せます。',
-          pos: 'center',
-          spot: null,
-          primaryLabel: 'ホームへ',
-          primaryIcon: 'check',
+          section: 'メニュー',
+          title: '設定について その1',
+          body: '「音量」で音のON/OFFができます。\n「穏やかな音楽」で、プレイ中のBGMを淡々とした曲に固定できます。',
+          pos: isPc ? 'left' : 'bottom',
+          spot: { source: 'home', selectors: ['label[for="setting-sound"]', 'label[for="setting-calm-music"]'], pad: 8, radius: 10 },
         },
+        menuSettings2: {
+          id: 'menu-settings-2',
+          scene: 'home',
+          section: 'メニュー',
+          title: '設定について その2',
+          body: '「1文字ヒント」をオンにすると、クイズの答えが1文字見れます。\nオフにしてクリアすると、リザルトに勲章がつきます。',
+          pos: isPc ? 'left' : 'bottom',
+          spot: { source: 'home', selectors: ['label[for="setting-hint"]'], pad: 8, radius: 10 },
+        },
+        menuSettings3: {
+          id: 'menu-settings-3',
+          scene: 'home',
+          section: 'メニュー',
+          title: '設定について その3',
+          body: '「ワンライフ」は上級者向けのモードです。\n文字通りワンミスで即敗北します。\nオンにしてクリアすると、リザルトに勲章がつきます。',
+          pos: isPc ? 'left' : 'top',
+          spot: { source: 'home', selectors: ['label[for="setting-hardcore"]'], pad: 8, radius: 10 },
+        },
+
+        // --- プレイ画面 (6 steps) ---
         playCard: {
           id: 'play-card',
           scene: 'play',
           section: 'プレイ画面',
           title: '問題カードと読み上げ',
-          body: 'クイズが始まるとカードがめくれ、問題文が1文字ずつ表示されます。行が増えると自動でスクロールし、問題文の枠内だけは手動でスクロールして読み返せます。カードをタップすると全文をすぐ表示できます。',
+          body: 'クイズが始まるとカードがめくれ、問題文が1文字ずつ表示されます。',
           pos: 'bottom',
           spot: { source: 'play', selectors: ['#card-slot'], pad: 8, radius: 14 },
           demo: 'playFlip',
@@ -224,17 +254,17 @@
           id: 'play-hud',
           scene: 'play',
           section: 'プレイ画面',
-          title: '一時停止・問題数・ライフ',
-          body: '左上には一時停止ボタンと現在の問題数、右上には残りライフ（ハート）が表示されます。不正解・パス・時間切れになるとライフが1つ減り、すべてなくなると敗北になります。',
+          title: 'ノルマゲージ・問題数・ライフ',
+          body: '上部には一時停止・問題数・残りライフと、正解するたびに増えるノルマゲージが表示されます。右端の王冠まで貯まれば勝利、不正解や時間切れでライフが0になると敗北です。',
           pos: 'bottom',
-          spot: { source: 'play', selectors: ['.hud-bar'], pad: 8, radius: 14 },
+          spot: { source: 'play', selectors: ['.hud-bar', '#hud-goal-bar'], pad: 8, radius: 14 },
         },
         playTimer: {
           id: 'play-timer',
           scene: 'play',
           section: 'プレイ画面',
           title: '問題ごとの制限時間',
-          body: '上部中央にはこの問題の残り時間が表示されます。制限時間は答えの文字数に応じて自動で決まり、問題文の読み上げが終わったタイミングからカウントダウンが始まります。',
+          body: '上部中央にはこの問題の残り時間が表示されます。制限時間は1問あたり最低30秒（答えの文字数に応じて延長）で、問題文の読み上げが終わったタイミングからカウントダウンが始まります。',
           pos: 'bottom',
           spot: { source: 'play', selectors: ['#quiz-timer-box'], pad: 10, radius: 999 },
           demo: 'playTimer',
@@ -243,8 +273,8 @@
           id: 'play-input',
           scene: 'play',
           section: 'プレイ画面',
-          title: '文字数表示と回答の送信',
-          body: '「答え：○○○○」の丸の数で正解の文字数がわかります。入力欄に漢字・ひらがな・カタカナ・英数字で答えを入力し、送信ボタン（またはEnterキー）で回答します。',
+          title: '回答の入力と送信',
+          body: '入力欄に漢字・ひらがな・カタカナ・英数字で答えを入力し、送信ボタン（またはEnterキー）で回答します。',
           pos: isPc ? 'top' : 'bottom',
           spot: { source: 'play', selectors: ['.answer-slots-row', '.quiz-form'], pad: 10, radius: 14 },
           demo: 'playAnswer',
@@ -254,22 +284,23 @@
           scene: 'play',
           section: 'プレイ画面',
           title: 'パスボタン',
-          body: '分からない問題は、右下の「パス」ボタンで飛ばして次の問題へ進めます。通常ステージではパスするとライフを1つ消費します。',
+          body: '分からない問題は、右下の「パス」ボタンで飛ばせます。\nパスした割合はリザルトに表示されてしまうので注意しましょう。',
           pos: 'top',
           spot: { source: 'play', selectors: ['#btn-pass-question'], pad: 10, radius: 999 },
         },
-        playClosing: {
-          id: 'play-closing',
+        playHints: {
+          id: 'play-hints',
           scene: 'play',
-          section: '準備完了',
-          title: 'それではゲームが始まります…',
-          body: '問題文の読み上げが終わると制限時間のカウントダウンが始まります。準備ができたら「PLAY」を押してスタートしましょう。',
+          section: 'プレイ画面',
+          title: '💡ゲームのヒント',
+          body: '・記号は無視されるので省略がおすすめ。ただし伸ばし棒は判定対象です。\n・数字/英単語はそのまま入力するのがおすすめです。\n・漢字に変換しなくても、読み仮名だけで正解になります。',
           pos: 'center',
           spot: null,
-          isPlayStartClosing: true,
         },
-        homeLoungeBtn: {
-          id: 'home-lounge-btn',
+
+        // --- ラウンジ (3 steps) ---
+        loungeEntry: {
+          id: 'lounge-entry',
           scene: 'home',
           section: 'ラウンジ',
           title: 'ラウンジ（フリー練習モード）',
@@ -282,7 +313,7 @@
           scene: 'lounge',
           section: 'ラウンジ',
           title: '難易度カードの選択',
-          body: 'ラウンジでは、まず挑戦したい難易度カード（EASY・NORMAL・HARD・ALL）を1枚選びます。カードを選ぶと表向きにめくれます。',
+          body: 'ラウンジでは、まず挑戦したい難易度カード（EASY・NORMAL・HARD・ALL）を1枚選びます。',
           pos: 'bottom',
           spot: { source: 'home', selectors: ['.lounge-diff-group'], pad: 10, radius: 14 },
           demo: 'loungeDiff',
@@ -291,47 +322,36 @@
           id: 'lounge-chips',
           scene: 'lounge',
           section: 'ラウンジ',
-          title: '問題数チップとPLAY',
-          body: '次に問題数チップ（5〜30問）を選んで「PLAY」を押すと開始します。勝敗演出はなく終了後に結果が表示され、難易度×問題数の組み合わせごとにベスト記録が保存されます。',
+          title: '問題数とPLAY',
+          body: '次に問題数を選んで「PLAY」を押すと開始します。\n問題数にはパスをした問題も含まれます。\n難易度×問題数の組み合わせごとにベスト記録が保存されます。',
           pos: 'top',
           spot: { source: 'home', selectors: ['.lounge-chip-group', '.lounge-play-btn'], pad: 10, radius: 14 },
           demo: 'loungeChip',
-        },
-        loungeClosing: {
-          id: 'lounge-closing',
-          scene: 'lounge',
-          section: 'ラウンジ',
-          title: 'それではごゆっくりおくつろぎください',
-          body: 'お好みの難易度と問題数を選んで、ご自身のペースでクイズをお楽しみください。',
-          pos: 'center',
-          spot: null,
-          primaryLabel: 'ラウンジへ',
-          primaryIcon: 'check',
-        },
-        fullClosing: {
-          id: 'closing',
-          scene: 'home',
-          section: '完了',
-          title: 'チュートリアルは以上です！',
-          body: 'これで基本の遊び方はバッチリです！まずは「STAGE 1」から気軽に挑戦したり、「ラウンジ」で練習したりして楽しんでください。この案内は画面右下のチュートリアルボタンからいつでも見返せます。',
-          pos: 'center',
-          spot: null,
-          primaryLabel: 'ホームへ戻る',
-          primaryIcon: 'check',
         },
       };
     }
 
     buildStepsForMode(mode) {
       const lib = this.getBaseStepLibrary();
+      if (mode === 'hub') {
+        return [
+          lib.hubWelcome,
+          lib.hubSelect,
+        ];
+      }
       if (mode === 'home') {
         return [
-          lib.welcome,
           lib.homeStages,
           lib.homeInfo,
-          lib.homeMenuBtn,
-          lib.homeMenuTabs,
-          lib.homeClosing,
+        ];
+      }
+      if (mode === 'menu') {
+        return [
+          lib.menuBtn,
+          lib.menuTabs,
+          lib.menuSettings1,
+          lib.menuSettings2,
+          lib.menuSettings3,
         ];
       }
       if (mode === 'play') {
@@ -341,32 +361,19 @@
           lib.playTimer,
           lib.playInput,
           lib.playPass,
-          lib.playClosing,
+          lib.playHints,
         ];
       }
       if (mode === 'lounge') {
         return [
+          lib.loungeEntry,
           lib.loungeDiff,
           lib.loungeChips,
-          lib.loungeClosing,
         ];
       }
-      // 'full' (from bottom-right Tutorial button)
       return [
-        lib.welcome,
-        lib.homeStages,
-        lib.homeInfo,
-        lib.homeMenuBtn,
-        lib.homeMenuTabs,
-        lib.playCard,
-        lib.playHud,
-        lib.playTimer,
-        lib.playInput,
-        lib.playPass,
-        lib.homeLoungeBtn,
-        lib.loungeDiff,
-        lib.loungeChips,
-        lib.fullClosing,
+        lib.hubWelcome,
+        lib.hubSelect,
       ];
     }
 
@@ -379,6 +386,13 @@
       overlay.className = 'tutorial-overlay is-no-spot';
       overlay.dataset.device = this.device;
       overlay.setAttribute('aria-hidden', 'true');
+
+      const choiceButtonsHTML = TOPIC_CHOICES.map((c) => `
+        <button type="button" class="tut-topic-btn" data-tut-topic="${c.key}">
+          <span class="tut-topic-label">${c.label}</span>
+          <span class="tut-topic-arrow" aria-hidden="true">${ICONS.arrowRight}</span>
+        </button>
+      `).join('');
 
       overlay.innerHTML = `
         <svg class="tut-scrim-svg" id="tut-scrim-svg" aria-hidden="true">
@@ -408,15 +422,14 @@
           <div class="tut-card-head">
             <div class="tut-head-left">
               <span id="tut-step-badge" class="tut-step-badge">STEP 1 / 1</span>
-              <span class="tut-demo-tag" aria-hidden="true">
-                <span class="tut-demo-dot"></span>
-                <span>DEMO（操作無効）</span>
-              </span>
             </div>
-            <button type="button" id="tut-btn-skip" class="tut-skip-btn">終了</button>
+            <button type="button" id="tut-btn-skip" class="tut-skip-btn">閉じる</button>
           </div>
           <h2 id="tut-title" class="tut-title"></h2>
           <p id="tut-body" class="tut-body"></p>
+          <div id="tut-topic-list" class="tut-topic-list" role="group" aria-label="チュートリアル項目選択" hidden>
+            ${choiceButtonsHTML}
+          </div>
           <div id="tut-progress-bar" class="tut-progress-bar" aria-hidden="true"></div>
           <div id="tut-actions" class="tut-actions">
             <button type="button" id="tut-btn-prev" class="tut-btn tut-btn-secondary"></button>
@@ -433,6 +446,8 @@
       this.badgeEl = overlay.querySelector('#tut-step-badge');
       this.titleEl = overlay.querySelector('#tut-title');
       this.bodyEl = overlay.querySelector('#tut-body');
+      this.topicListEl = overlay.querySelector('#tut-topic-list');
+      this.topicBtns = Array.from(overlay.querySelectorAll('.tut-topic-btn'));
       this.skipBtn = overlay.querySelector('#tut-btn-skip');
       this.actionsEl = overlay.querySelector('#tut-actions');
       this.prevBtn = overlay.querySelector('#tut-btn-prev');
@@ -519,6 +534,43 @@
       this.progSegEls = Array.from(this.progressBarEl.querySelectorAll('.tut-prog-seg'));
     }
 
+    async enterTopicFromHub(topicKey) {
+      if (!this.isActive || this.isSwitching) return;
+      if (topicKey !== 'home' && topicKey !== 'menu' && topicKey !== 'play' && topicKey !== 'lounge') return;
+
+      // Mark this specific tutorial as seen so it will NOT auto-trigger on first visit to that screen!
+      this.markSeen(topicKey);
+
+      this.currentMode = topicKey;
+      this.openedFromHub = true;
+      this.steps = this.buildStepsForMode(topicKey);
+      this.rebuildProgressSegments();
+      this.currentStepIdx = 0;
+
+      await this.goToStep(0, { forceSceneSync: true });
+      requestAnimationFrame(() => {
+        if (this.nextBtn && !this.nextBtn.hidden) {
+          this.nextBtn.focus({ preventScroll: true });
+        }
+      });
+    }
+
+    async returnToHubSelector() {
+      if (!this.isActive || this.isSwitching) return;
+      this.currentMode = 'hub';
+      this.openedFromHub = false;
+      this.steps = this.buildStepsForMode('hub');
+      this.rebuildProgressSegments();
+      this.currentStepIdx = 1;
+
+      await this.goToStep(1, { forceSceneSync: true });
+      requestAnimationFrame(() => {
+        if (this.topicBtns[0]) {
+          this.topicBtns[0].focus({ preventScroll: true });
+        }
+      });
+    }
+
     bindEvents() {
       // Receive rect replies from embedded Home iframe (works on both http:// and file://)
       window.addEventListener('message', (e) => {
@@ -530,20 +582,28 @@
         }
       });
 
+      this.topicBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const topic = btn.dataset.tutTopic;
+          if (topic) this.enterTopicFromHub(topic);
+        });
+      });
+
       this.prevBtn.addEventListener('click', () => {
         if (!this.isActive || this.isSwitching) return;
-        const step = this.steps[this.currentStepIdx];
-        if (step && step.isPlayStartClosing) {
-          // "もう一度見る" replays the PLAY tutorial from step 0!
-          this.goToStep(0);
+        if (this.currentStepIdx <= 0) {
+          if (this.openedFromHub) {
+            this.returnToHubSelector();
+          }
           return;
         }
-        if (this.currentStepIdx <= 0) return;
         this.goToStep(this.currentStepIdx - 1);
       });
 
       this.nextBtn.addEventListener('click', () => {
         if (!this.isActive || this.isSwitching) return;
+        const step = this.steps[this.currentStepIdx];
+        if (step && step.isTopicSelector) return;
         if (this.currentStepIdx >= this.steps.length - 1) {
           this.finishCurrentMode();
         } else {
@@ -558,10 +618,12 @@
 
       document.addEventListener('keydown', (e) => {
         if (!this.isActive) return;
+        const step = this.steps[this.currentStepIdx];
         if (e.key === 'Escape') {
           e.preventDefault();
           this.finishCurrentMode();
         } else if (e.key === 'ArrowRight') {
+          if (step && step.isTopicSelector) return;
           e.preventDefault();
           if (!this.isSwitching) {
             if (this.currentStepIdx >= this.steps.length - 1) this.finishCurrentMode();
@@ -569,9 +631,12 @@
           }
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
-          const step = this.steps[this.currentStepIdx];
-          if (!this.isSwitching && !(step && step.isPlayStartClosing) && this.currentStepIdx > 0) {
-            this.goToStep(this.currentStepIdx - 1);
+          if (!this.isSwitching) {
+            if (this.currentStepIdx > 0) {
+              this.goToStep(this.currentStepIdx - 1);
+            } else if (this.openedFromHub) {
+              this.returnToHubSelector();
+            }
           }
         }
       });
@@ -728,27 +793,36 @@
       const step = this.steps[stepIdx];
       const total = this.steps.length;
       const isLast = stepIdx === total - 1;
-      const isPlayClosing = Boolean(step.isPlayStartClosing);
+      const isTopicSelector = Boolean(step.isTopicSelector);
 
       this.badgeEl.textContent = `STEP ${stepIdx + 1} / ${total} · ${step.section}`;
       this.titleEl.textContent = step.title;
       this.bodyEl.textContent = step.body;
       this.cardEl.dataset.pos = step.pos || 'bottom';
 
-      this.actionsEl.classList.toggle('is-equal', isPlayClosing);
+      // Show vertical 4-button topic list ONLY on Hub Step 2
+      this.topicListEl.hidden = !isTopicSelector;
 
-      if (isPlayClosing) {
+      if (isTopicSelector) {
         this.prevBtn.disabled = false;
-        this.prevBtn.innerHTML = `${ICONS.replay}<span>もう一度見る</span>`;
-        this.nextBtn.innerHTML = `${ICONS.play}<span>PLAY</span>`;
-        this.skipBtn.hidden = true;
-      } else {
-        this.prevBtn.disabled = stepIdx <= 0;
         this.prevBtn.innerHTML = `${ICONS.arrowLeft}<span>戻る</span>`;
+        this.nextBtn.hidden = true;
+        this.skipBtn.hidden = false;
+        this.actionsEl.classList.add('is-selector-only');
+      } else {
+        this.actionsEl.classList.remove('is-selector-only');
+        this.nextBtn.hidden = false;
+
+        if (stepIdx <= 0 && this.openedFromHub) {
+          this.prevBtn.disabled = false;
+          this.prevBtn.innerHTML = `${ICONS.arrowLeft}<span>一覧へ</span>`;
+        } else {
+          this.prevBtn.disabled = stepIdx <= 0;
+          this.prevBtn.innerHTML = `${ICONS.arrowLeft}<span>戻る</span>`;
+        }
+
         if (isLast) {
-          const label = step.primaryLabel || '完了';
-          const icon = ICONS[step.primaryIcon || 'check'] || '';
-          this.nextBtn.innerHTML = `${icon}<span>${label}</span>`;
+          this.nextBtn.innerHTML = `${ICONS.close}<span>閉じる</span>`;
         } else {
           this.nextBtn.innerHTML = `<span>次へ</span>${ICONS.arrowRight}`;
         }
@@ -815,7 +889,7 @@
         const order = ['history', 'save', 'settings', 'stats'];
         let i = 0;
         const cycle = () => {
-          if (!this.isActive || this.steps[this.currentStepIdx].id !== 'home-menu-tabs') return;
+          if (!this.isActive || this.steps[this.currentStepIdx].id !== 'menu-tabs') return;
           this.sendHomeCmd({ action: 'selectMenuTab', tabKey: order[i % order.length] });
           i += 1;
           this.scheduleTimer(cycle, 1450);
@@ -829,12 +903,12 @@
         if (this.playDemoHooks && typeof this.playDemoHooks.demoShowFullQuestion === 'function') {
           this.playDemoHooks.demoShowFullQuestion(DEMO_QUESTION);
         }
-        const seq = [20, 19, 18, 17, 20];
+        const seq = [30, 29, 28, 27, 30];
         let k = 0;
         const tick = () => {
           if (!this.isActive || this.steps[this.currentStepIdx].id !== 'play-timer') return;
           if (this.playDemoHooks && typeof this.playDemoHooks.demoSetTimer === 'function') {
-            this.playDemoHooks.demoSetTimer(seq[k % seq.length], 20);
+            this.playDemoHooks.demoSetTimer(seq[k % seq.length], 30);
           }
           k += 1;
           this.scheduleTimer(tick, 900);
@@ -845,7 +919,7 @@
           this.playDemoHooks.demoShowFullQuestion(DEMO_QUESTION);
         }
         if (this.playDemoHooks && typeof this.playDemoHooks.demoSetTimer === 'function') {
-          this.playDemoHooks.demoSetTimer(20, 20);
+          this.playDemoHooks.demoSetTimer(30, 30);
         }
         const chars = Array.from(DEMO_QUESTION.answer);
         let typed = '';
@@ -877,7 +951,7 @@
       }
     }
 
-    async goToStep(stepIdx, { forceSceneSync = false } = {}) {
+    async goToStep(stepIdx, { forceSceneSync = false, skipHomeReset = false } = {}) {
       if (stepIdx < 0 || stepIdx >= this.steps.length) return;
       this.isSwitching = true;
       this.clearStepTimers();
@@ -886,15 +960,23 @@
       const nextStep = this.steps[stepIdx];
       this.currentStepIdx = stepIdx;
 
+      // Render card copy & controls immediately so there is never an empty frame
+      this.renderStepUI(stepIdx);
+
+      const prevWasMenuOpen = Boolean(prevStep && MENU_OPEN_STEP_IDS.has(prevStep.id));
+      const nextNeedsMenuOpen = MENU_OPEN_STEP_IDS.has(nextStep.id);
+
       const sceneChanged = forceSceneSync || nextStep.scene !== this.activeScene;
+      let homeAlreadyReset = skipHomeReset;
       if (sceneChanged) {
         this.applySpotlight(null, null);
         await this.switchUnderlyingScene(nextStep.scene);
+        if (nextStep.scene === 'home') homeAlreadyReset = true;
       } else {
         if (prevStep && prevStep.id === 'home-info' && nextStep.id !== 'home-info') {
           await this.sendHomeCmd({ action: 'closeInfo' }, true);
         }
-        if (prevStep && prevStep.id === 'home-menu-tabs' && nextStep.id !== 'home-menu-tabs') {
+        if (prevWasMenuOpen && !nextNeedsMenuOpen) {
           await this.sendHomeCmd({ action: 'closeMenu' }, true);
         }
         if (nextStep.scene === 'play' && this.playDemoHooks) {
@@ -908,30 +990,37 @@
             this.playDemoHooks.demoSetInput('');
           }
           if (nextStep.id !== 'play-timer' && typeof this.playDemoHooks.demoSetTimer === 'function') {
-            this.playDemoHooks.demoSetTimer(20, 20);
+            this.playDemoHooks.demoSetTimer(30, 30);
           }
         }
       }
 
-      if (nextStep.id === 'home-menu-tabs') {
+      if (nextStep.id === 'menu-tabs') {
         await this.sendHomeCmd({ action: 'openMenu', tabKey: 'stats' }, true);
-        await new Promise((r) => setTimeout(r, 120));
+        await new Promise((r) => setTimeout(r, 90));
       } else if (
-        nextStep.id === 'home-stages' ||
-        nextStep.id === 'home-info' ||
-        nextStep.id === 'home-hud' ||
-        nextStep.id === 'home-menu-btn' ||
-        nextStep.id === 'home-lounge-btn' ||
-        nextStep.id === 'home-closing' ||
-        nextStep.id === 'closing'
+        nextStep.id === 'menu-settings-1' ||
+        nextStep.id === 'menu-settings-2' ||
+        nextStep.id === 'menu-settings-3'
       ) {
-        await this.sendHomeCmd({ action: 'closeMenu' }, true);
-        await this.sendHomeCmd({ action: 'closeInfo' }, true);
-        await this.sendHomeCmd({ action: 'focusStage', stageId: 1, instant: true }, true);
+        if (prevWasMenuOpen && !sceneChanged) {
+          await this.sendHomeCmd({ action: 'selectMenuTab', tabKey: 'settings' }, true);
+        } else {
+          await this.sendHomeCmd({ action: 'openMenu', tabKey: 'settings' }, true);
+          await new Promise((r) => setTimeout(r, 90));
+        }
+      } else if (
+        !homeAlreadyReset && (
+          nextStep.id === 'home-stages' ||
+          nextStep.id === 'home-info' ||
+          nextStep.id === 'menu-btn' ||
+          nextStep.id === 'lounge-entry'
+        )
+      ) {
+        await this.sendHomeCmd({ action: 'reset' }, true);
       }
 
-      this.renderStepUI(stepIdx);
-      const rect = await this.resolveSpotRect(nextStep.spot);
+      const rect = nextStep.spot ? await this.resolveSpotRect(nextStep.spot) : null;
       if (!this.isActive) {
         this.isSwitching = false;
         return;
@@ -943,19 +1032,18 @@
 
     /**
      * Open tutorial immediately (ZERO fade on tutorial entry).
-     * mode: 'full' | 'home' | 'play' | 'lounge'
+     * mode: 'hub' | 'home' | 'menu' | 'play' | 'lounge'
      */
-    async open({ mode = 'full', fromTutorialButton = false, onPlayConfirm = null, onDone = null } = {}) {
+    async open({ mode = 'hub', onPlayConfirm = null, onDone = null } = {}) {
       if (this.isActive || this.isSwitching) return;
       this.isSwitching = true;
 
-      if (fromTutorialButton) {
-        this.markFullButtonPressed();
-      } else if (mode === 'home' || mode === 'play' || mode === 'lounge') {
+      if (mode === 'home' || mode === 'menu' || mode === 'play' || mode === 'lounge') {
         this.markSeen(mode);
       }
 
       this.currentMode = mode;
+      this.openedFromHub = false;
       this.onPlayConfirm = typeof onPlayConfirm === 'function' ? onPlayConfirm : null;
       this.onTutorialDone = typeof onDone === 'function' ? onDone : null;
       this.steps = this.buildStepsForMode(mode);
@@ -964,6 +1052,10 @@
       this.isActive = true;
       this.currentStepIdx = 0;
 
+      // Render Step 1 UI BEFORE making overlay visible so frame 0 is never blank
+      this.renderStepUI(0);
+      this.applySpotlight(null, null);
+
       // Prepare initial underlying screen immediately without any fade
       const firstScene = this.steps[0] ? this.steps[0].scene : 'home';
       await this.switchUnderlyingScene(firstScene);
@@ -971,36 +1063,38 @@
       this.overlayEl.classList.add('is-active');
       this.overlayEl.setAttribute('aria-hidden', 'false');
 
-      await this.goToStep(0, { forceSceneSync: false });
+      await this.goToStep(0, { forceSceneSync: false, skipHomeReset: firstScene === 'home' });
       requestAnimationFrame(() => {
-        if (this.nextBtn) this.nextBtn.focus({ preventScroll: true });
+        if (this.nextBtn && !this.nextBtn.hidden) {
+          this.nextBtn.focus({ preventScroll: true });
+        } else if (this.topicBtns[0]) {
+          this.topicBtns[0].focus({ preventScroll: true });
+        }
       });
     }
 
     finishCurrentMode() {
       if (!this.isActive) return;
       const mode = this.currentMode;
+      const fromHub = this.openedFromHub;
       const playConfirmCb = this.onPlayConfirm;
       const doneCb = this.onTutorialDone;
 
-      if (mode === 'play') {
-        // Close tutorial overlay immediately (no tutorial-exit fade),
-        // then start the requested game with fade-out / fade-in!
+      if (mode === 'play' && !fromHub && typeof playConfirmCb === 'function') {
+        // First-visit PLAY tutorial: close immediately (no fade), then start the quiz!
         this.close({ restoreScene: 'none' });
-        if (typeof playConfirmCb === 'function') {
-          playConfirmCb();
-        }
+        playConfirmCb();
         return;
       }
 
-      if (mode === 'lounge') {
-        // Close tutorial overlay immediately (no fade) and remain on interactive Lounge screen
+      if (mode === 'lounge' && !fromHub) {
+        // First-visit LOUNGE tutorial: close immediately (no fade) and stay on interactive Lounge
         this.close({ restoreScene: 'lounge' });
         if (typeof doneCb === 'function') doneCb();
         return;
       }
 
-      // 'home' or 'full': close immediately (no fade) and return to clean interactive Home
+      // Hub or hub-selected tutorials: close immediately (no fade) and return to clean Home
       this.close({ restoreScene: 'home' });
       if (typeof doneCb === 'function') doneCb();
     }
@@ -1014,6 +1108,7 @@
       this.clearStepTimers();
       this.isActive = false;
       this.isSwitching = false;
+      this.openedFromHub = false;
       this.onPlayConfirm = null;
       this.onTutorialDone = null;
 
@@ -1040,7 +1135,7 @@
         this.sendHomeCmd({ action: 'openLounge', diffId: null, countVal: 10 }, false);
         if (window.SCPBgm) window.SCPBgm.play('lounge', { fadeMs: 480 });
       } else {
-        // 'none': leave Play demo frame cleanly in place for immediate fade-out/in into real Play!
+        // 'none': leave Play demo frame cleanly in place for immediate launch into real Play
         if (this.playDemoHooks && typeof this.playDemoHooks.exitDemoPlay === 'function') {
           this.playDemoHooks.exitDemoPlay();
         }

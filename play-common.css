@@ -465,8 +465,8 @@ a {
 
 .play-stage.is-lounge-play #quiz-hearts,
 .play-stage.is-lounge-play #hud-progress-dots,
-.play-stage.is-lounge-play .btn-pass-cost,
-.play-stage.is-endless-play #hud-progress-dots {
+.play-stage.is-endless-play #hud-progress-dots,
+#hud-progress-dots:empty {
   display: none;
 }
 
@@ -481,7 +481,6 @@ a {
   position: relative;
   flex-shrink: 0;
   transform-style: preserve-3d;
-  cursor: pointer;
 }
 
 .card-pivot {
@@ -616,7 +615,7 @@ a {
   color: var(--ink-navy);
   font-family: 'Noto Sans JP', 'Inter', sans-serif;
   font-weight: 700;
-  text-align: center;
+  text-align: left;
   word-break: break-word;
   overflow-wrap: anywhere;
   letter-spacing: 0.02em;
@@ -885,14 +884,121 @@ a {
 }
 
 /* ==========================================================================
-   BOTTOM-RIGHT PASS BUTTON ("パス (-♥)")
+   VICTORY CORRECT-COUNT GAUGE (Revived Gold Casino Progress Bar + Right Crown)
+   Built with native <progress> + separate vendor pseudo-elements (Modern Web Guidance)
+   ========================================================================== */
+.hud-goal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.hud-goal-bar[hidden],
+.play-stage.is-endless-play .hud-goal-bar,
+.play-stage.is-lounge-play .hud-goal-bar {
+  display: none;
+}
+
+.hud-goal-track-shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #07131a 0%, #0d1e26 100%);
+  border: 2px solid var(--gold-mid);
+  padding: 2.5px;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    inset 0 2px 5px rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+}
+
+.hud-goal-progress {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0 solid;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(6, 15, 20, 0.72);
+  overflow: clip;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.hud-goal-progress::-webkit-progress-bar {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.hud-goal-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f8e5a7 0%, #deb964 52%, #b58932 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 252, 232, 0.72),
+    0 0 8px rgba(236, 200, 108, 0.42);
+  transition: inline-size 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-goal-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f8e5a7 0%, #deb964 52%, #b58932 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 252, 232, 0.72),
+    0 0 8px rgba(236, 200, 108, 0.42);
+  transition: inline-size 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-goal-crown-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 36, 46, 0.92) 0%, rgba(7, 20, 27, 0.96) 100%);
+  border: 1.5px solid rgba(215, 184, 106, 0.78);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.hud-goal-crown-svg {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
+.hud-goal-count {
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f6e3a8;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.hud-goal-bar.is-goal-pulse .hud-goal-crown-badge,
+.hud-goal-bar.is-goal-complete .hud-goal-crown-badge {
+  border-color: #fce79e;
+  box-shadow:
+    0 0 14px rgba(244, 206, 104, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+  transform: scale(1.08);
+}
+
+/* ==========================================================================
+   BOTTOM-RIGHT PASS BUTTON (Modern Web Guidance + Stage 5 Joker Cooldown)
    ========================================================================== */
 .btn-pass {
   position: absolute;
   z-index: 15;
   appearance: none;
   border-radius: 999px;
-  border: 1.5px solid rgba(224, 168, 152, 0.56);
+  border: 1.5px solid rgba(224, 168, 152, 0.62);
   background: linear-gradient(180deg, var(--pass-red-top) 0%, var(--pass-red-bot) 100%);
   color: #fdf6f6;
   font-family: 'Noto Sans JP', 'Inter', sans-serif;
@@ -901,17 +1007,17 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.22em;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
+  overflow: hidden;
   box-shadow:
     0 6px 18px rgba(0, 0, 0, 0.48),
-    inset 0 1px 1px rgba(255, 220, 220, 0.26);
-  transition: transform 120ms ease, filter 140ms ease, border-color 140ms ease;
+    inset 0 1px 1px rgba(255, 220, 220, 0.28);
+  transition: transform 120ms ease, filter 140ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 
-.btn-pass:active:not(:disabled) {
+.btn-pass:active:not(:disabled):not([aria-disabled="true"]) {
   transform: scale(0.94);
 }
 
@@ -921,25 +1027,169 @@ a {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn-pass:hover:not(:disabled) {
+  .btn-pass:hover:not(:disabled):not([aria-disabled="true"]) {
     filter: brightness(1.12);
-    border-color: rgba(248, 200, 185, 0.82);
+    border-color: rgba(248, 200, 185, 0.85);
   }
 }
 
-.btn-pass-cost {
+.btn-pass-normal {
   display: inline-flex;
   align-items: center;
-  gap: 0.14em;
+  justify-content: center;
+  gap: 0.42em;
 }
 
-.btn-pass-heart {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  color: #f35359;
-  vertical-align: -0.14em;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+.btn-pass-skip-icon {
+  width: 1.02em;
+  height: 1.02em;
+  flex-shrink: 0;
+}
+
+.btn-pass-label {
+  line-height: 1;
+}
+
+/* Stage 5 3-Pass Cooldown Pip Meter (visible ONLY in Stage 5 Endless) */
+.btn-pass-pips {
+  display: none;
+  align-items: center;
+  gap: 0.34em;
+  margin-left: 0.24em;
+  padding-left: 0.45em;
+  border-left: 1px solid rgba(255, 224, 200, 0.32);
+}
+
+.btn-pass.is-stage5-pass .btn-pass-pips {
+  display: inline-flex;
+}
+
+.pass-pip {
+  width: 0.52em;
+  height: 0.52em;
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease, opacity 200ms ease;
+}
+
+.pass-pip.is-available {
+  background: linear-gradient(135deg, #fff3bf 0%, #eab94c 100%);
+  box-shadow: 0 0 6px rgba(246, 204, 96, 0.72);
+  border: 1px solid rgba(255, 245, 205, 0.85);
+}
+
+.pass-pip.is-used {
+  background: rgba(18, 6, 12, 0.58);
+  border: 1px solid rgba(240, 190, 180, 0.34);
+  transform: rotate(45deg) scale(0.8);
+  opacity: 0.6;
+}
+
+/* Joker Prank Cooldown Overlay Content (Hidden unless data-pass-state="joker-locked") */
+.btn-pass-joker {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42em;
+  position: relative;
+  z-index: 2;
+}
+
+.btn-pass[data-pass-state="joker-locked"] .btn-pass-normal {
+  display: none;
+}
+
+.btn-pass[data-pass-state="joker-locked"] .btn-pass-joker {
+  display: inline-flex;
+}
+
+/* Stage 5 Joker Prank Disabled Theme (focusable via aria-disabled="true" per Modern Web Guidance) */
+.btn-pass[data-pass-state="joker-locked"] {
+  cursor: not-allowed;
+  border: 1.8px dashed #f3c85c;
+  background:
+    repeating-linear-gradient(
+      -32deg,
+      rgba(218, 38, 64, 0.28) 0px,
+      rgba(218, 38, 64, 0.28) 8px,
+      rgba(26, 12, 52, 0.92) 8px,
+      rgba(26, 12, 52, 0.92) 16px
+    ),
+    linear-gradient(180deg, #2b124d 0%, #16092b 100%);
+  color: #fff6dc;
+  box-shadow:
+    0 6px 20px rgba(24, 6, 46, 0.72),
+    0 0 14px rgba(168, 62, 232, 0.38),
+    inset 0 1px 1px rgba(255, 224, 130, 0.32);
+}
+
+.btn-pass[data-pass-state="joker-locked"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 25%, rgba(250, 206, 92, 0.16), transparent 55%);
+  pointer-events: none;
+}
+
+.btn-pass-joker-icon {
+  width: 1.55em;
+  height: 1.38em;
+  flex-shrink: 0;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.btn-pass-joker-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+  gap: 0.1em;
+}
+
+.btn-pass-joker-tag {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.58em;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: #f7d36c;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.btn-pass-joker-label {
+  font-size: 0.9em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes jokerSealSlam {
+  0% { transform: scale(1.2) rotate(-5deg); filter: brightness(1.35); }
+  55% { transform: scale(0.94) rotate(2.5deg); filter: brightness(1.08); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+@keyframes jokerTauntWiggle {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-5px) rotate(-3deg); }
+  45% { transform: translateX(5px) rotate(3deg); }
+  70% { transform: translateX(-3px) rotate(-1.5deg); }
+}
+
+.btn-pass.is-joker-slam {
+  animation: jokerSealSlam 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btn-pass.is-joker-taunt {
+  animation: jokerTauntWiggle 380ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-goal-progress::-webkit-progress-value { transition: none; }
+  .hud-goal-progress::-moz-progress-bar { transition: none; }
+  .btn-pass.is-joker-slam,
+  .btn-pass.is-joker-taunt { animation: none; }
 }
 
 .quiz-focus-ring:focus-visible {
@@ -951,12 +1201,35 @@ a {
    PC MODE LAYOUT (16:9 — Strictly Matched to 2000×1125 Reference Images)
    ========================================================================== */
 .play-stage[data-play-mode="pc"] .play-ui-layer {
-  padding: 6.0cqb 3.7cqi 4.8cqb;
+  padding: 4.8cqb 3.7cqi 4.6cqb;
   justify-content: flex-start;
 }
 
 .play-stage[data-play-mode="pc"] .hud-bar {
+  margin-bottom: 1.8cqb;
+}
+
+.play-stage[data-play-mode="pc"]:not(.has-goal-gauge) .hud-bar {
   margin-bottom: 4.5cqb;
+}
+
+.play-stage[data-play-mode="pc"] .hud-goal-bar {
+  width: 44.7cqi;
+  margin-bottom: 2.1cqb;
+  gap: 0.85cqi;
+}
+
+.play-stage[data-play-mode="pc"] .hud-goal-track-shell {
+  height: clamp(14px, 2.0cqb, 22px);
+}
+
+.play-stage[data-play-mode="pc"] .hud-goal-crown-svg {
+  width: clamp(16px, 1.85cqi, 26px);
+  height: clamp(14px, 1.58cqi, 22px);
+}
+
+.play-stage[data-play-mode="pc"] .hud-goal-count {
+  font-size: clamp(11px, 1.15cqi, 18px);
 }
 
 .play-stage[data-play-mode="pc"] .hud-left {
@@ -1118,10 +1391,14 @@ a {
 .play-stage[data-play-mode="pc"] .btn-pass {
   right: 3.9cqi;
   bottom: 5.5cqb;
-  height: 6.4cqb;
-  min-height: 34px;
+  height: 6.8cqb;
+  min-height: 38px;
   padding: 0 1.85cqi;
-  font-size: clamp(12px, 1.4cqi, 28px);
+  font-size: clamp(12px, 1.38cqi, 26px);
+}
+
+.play-stage[data-play-mode="pc"] .btn-pass[data-pass-state="joker-locked"] {
+  padding: 0 1.45cqi;
 }
 
 /* ==========================================================================
@@ -1138,8 +1415,27 @@ a {
 }
 
 .play-stage[data-play-mode="mobile"] .hud-bar {
-  margin-bottom: clamp(4px, 1.4cqi, 10px);
+  margin-bottom: clamp(2px, 0.8cqi, 6px);
   flex-shrink: 0;
+}
+
+.play-stage[data-play-mode="mobile"] .hud-goal-bar {
+  width: 96%;
+  gap: 2.0cqi;
+  margin-bottom: 1px;
+}
+
+.play-stage[data-play-mode="mobile"] .hud-goal-track-shell {
+  height: clamp(14px, 4.0cqi, 18px);
+}
+
+.play-stage[data-play-mode="mobile"] .hud-goal-crown-svg {
+  width: clamp(15px, 4.4cqi, 20px);
+  height: clamp(13px, 3.8cqi, 17px);
+}
+
+.play-stage[data-play-mode="mobile"] .hud-goal-count {
+  font-size: clamp(11px, 3.1cqi, 15px);
 }
 
 .play-stage[data-play-mode="mobile"] .hud-left {
@@ -1308,10 +1604,14 @@ body.quiz-kb-open .play-stage[data-play-mode="mobile"] .card-q-scroll {
   position: relative;
   right: auto;
   bottom: auto;
-  height: clamp(34px, 9.2cqi, 40px);
-  min-height: 34px;
-  padding: 0 3.8cqi;
-  font-size: clamp(12px, 3.5cqi, 18px);
+  height: clamp(38px, 10.4cqi, 44px);
+  min-height: 38px;
+  padding: 0 4.0cqi;
+  font-size: clamp(12px, 3.45cqi, 17px);
+}
+
+.play-stage[data-play-mode="mobile"] .btn-pass[data-pass-state="joker-locked"] {
+  padding: 0 3.4cqi;
 }
 
 /* ==========================================================================
@@ -1417,6 +1717,10 @@ body.quiz-kb-open .play-stage[data-play-mode="mobile"] .card-q-scroll {
 
 .cutin-meta-hud.is-wrong {
   border-color: rgba(244, 63, 94, 0.55);
+}
+
+.cutin-meta-hud.is-pass {
+  border-color: rgba(196, 212, 232, 0.62);
 }
 
 #cutin-badge {

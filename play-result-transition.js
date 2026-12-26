@@ -98,8 +98,10 @@
 
   function createResultHostDOM(device) {
     const frameWin = device === 'pc' ? 'assets/result/frame-win-pc.svg' : 'assets/result/frame-win-sp.svg';
+    const frameFinish = device === 'pc' ? 'assets/result/frame-finish-pc.svg' : 'assets/result/frame-finish-sp.svg';
     const frameLose = device === 'pc' ? 'assets/result/frame-lose-pc.svg' : 'assets/result/frame-lose-sp.svg';
     const frameWinSketch = device === 'pc' ? 'assets/result/frame-win-sketch-pc.svg' : 'assets/result/frame-win-sketch-sp.svg';
+    const frameFinishSketch = device === 'pc' ? 'assets/result/frame-finish-sketch-pc.svg' : 'assets/result/frame-finish-sketch-sp.svg';
     const frameLoseSketch = device === 'pc' ? 'assets/result/frame-lose-sketch-pc.svg' : 'assets/result/frame-lose-sketch-sp.svg';
     const frameDetail = device === 'pc' ? 'assets/result-detail/frame-result-pc.svg' : 'assets/result-detail/frame-result-sp.svg';
     const frameDetailSketch = device === 'pc' ? 'assets/result-detail/frame-result-sketch-pc.svg' : 'assets/result-detail/frame-result-sketch-sp.svg';
@@ -148,11 +150,9 @@
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
       </svg>`;
 
-    const shareIgSvg = `
-      <svg class="detail-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="2.75" y="2.75" width="18.5" height="18.5" rx="5.2"/>
-        <circle cx="12" cy="12" r="4.15"/>
-        <circle cx="17.45" cy="6.6" r="1.15" fill="currentColor" stroke="none"/>
+    const shareLineSvg = `
+      <svg class="detail-share-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
       </svg>`;
 
     const shareScreenshotSvg = `
@@ -177,6 +177,118 @@
         <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/>
       </svg>`;
 
+    // Stage 4 -> Stage 5 "次のステージへ" peeking Joker face icon (color + monochrome sketch)
+    const jokerFaceColorSvg = `
+      <svg class="detail-joker-face-svg" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Jester cap 3 prongs -->
+        <path d="M36 22C27 11 12 10 7 23C14 21 20 24 23 31Z" fill="#df1e2e" stroke="#181236" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M36 22C45 11 60 10 65 23C58 21 52 24 49 31Z" fill="#df1e2e" stroke="#181236" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M23 30C25 13 47 13 49 30Z" fill="#23377a" stroke="#181236" stroke-width="2.8" stroke-linejoin="round"/>
+        <!-- Cap golden bells -->
+        <circle cx="7.5" cy="24" r="4.2" fill="#f7c844" stroke="#181236" stroke-width="2.2"/>
+        <circle cx="64.5" cy="24" r="4.2" fill="#f7c844" stroke="#181236" stroke-width="2.2"/>
+        <circle cx="36" cy="11.5" r="4.5" fill="#f7c844" stroke="#181236" stroke-width="2.2"/>
+        <!-- Gold cap band -->
+        <path d="M20 31C26 27 46 27 52 31L51 36C45 32.5 27 32.5 21 36Z" fill="#f7c844" stroke="#181236" stroke-width="2.4" stroke-linejoin="round"/>
+        <!-- White clown face -->
+        <ellipse cx="36" cy="46.5" rx="15.5" ry="15.2" fill="#ffffff" stroke="#181236" stroke-width="2.8"/>
+        <!-- Classic navy diamond eyes -->
+        <path d="M29.5 39L32.8 43.2L29.5 47.2L26.2 43.2Z" fill="#18275c"/>
+        <path d="M42.5 39L45.8 43.2L42.5 47.2L39.2 43.2Z" fill="#18275c"/>
+        <circle cx="29.5" cy="43.2" r="1.4" fill="#ffffff"/>
+        <circle cx="42.5" cy="43.2" r="1.4" fill="#ffffff"/>
+        <!-- Mischievous arched brows & nose -->
+        <path d="M25.5 38.2C27.5 36.2 31.2 36.4 33 38" stroke="#181236" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M46.5 38.2C44.5 36.2 40.8 36.4 39 38" stroke="#181236" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="36" cy="47.2" r="2.2" fill="#df1e2e"/>
+        <!-- Wide Joker grin -->
+        <path d="M25.5 50.6C29.4 58.2 42.6 58.2 46.5 50.6C42.2 53.2 29.8 53.2 25.5 50.6Z" fill="#df1e2e" stroke="#181236" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M28.2 51.8C32.5 53.6 39.5 53.6 43.8 51.8" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
+      </svg>`;
+
+    const jokerFaceSketchSvg = `
+      <svg class="detail-joker-face-svg" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M36 22C27 11 12 10 7 23C14 21 20 24 23 31Z" fill="#b8bcc4" stroke="#454952" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M36 22C45 11 60 10 65 23C58 21 52 24 49 31Z" fill="#b8bcc4" stroke="#454952" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M23 30C25 13 47 13 49 30Z" fill="#8c9099" stroke="#454952" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="7.5" cy="24" r="4.2" fill="#d5d8de" stroke="#454952" stroke-width="2"/>
+        <circle cx="64.5" cy="24" r="4.2" fill="#d5d8de" stroke="#454952" stroke-width="2"/>
+        <circle cx="36" cy="11.5" r="4.5" fill="#d5d8de" stroke="#454952" stroke-width="2"/>
+        <ellipse cx="36" cy="46.5" rx="15.5" ry="15.2" fill="#faf9f6" stroke="#454952" stroke-width="2.6"/>
+        <path d="M29.5 39L32.8 43.2L29.5 47.2L26.2 43.2Z" fill="#454952"/>
+        <path d="M42.5 39L45.8 43.2L42.5 47.2L39.2 43.2Z" fill="#454952"/>
+        <path d="M25.5 50.6C29.4 58.2 42.6 58.2 46.5 50.6C42.2 53.2 29.8 53.2 25.5 50.6Z" fill="#7c8088" stroke="#454952" stroke-width="2" stroke-linejoin="round"/>
+      </svg>`;
+
+    // Faithful 8-lobe Scalloped Rosette Clear Medals ("ノーヒントクリア" Navy/Gold & "ワンライフ" Crimson/Gold)
+    const MEDAL_OUTER_PATH = 'M100.0,13.3C104.5,13.3 109.3,16.6 113.4,18.8C117.5,21.0 120.5,24.9 124.6,26.6C128.7,28.3 133.6,27.7 138.1,29.0C142.5,30.4 148.3,31.4 151.4,34.6C154.6,37.7 155.6,43.5 157.0,47.9C158.3,52.4 157.7,57.3 159.4,61.4C161.1,65.5 165.0,68.5 167.2,72.6C169.4,76.7 172.7,81.5 172.7,86.0C172.7,90.5 169.4,95.3 167.2,99.4C165.0,103.5 161.1,106.5 159.4,110.6C157.7,114.7 158.3,119.6 157.0,124.1C155.6,128.5 154.6,134.3 151.4,137.4C148.3,140.6 142.5,141.6 138.1,143.0C133.6,144.3 128.7,143.7 124.6,145.4C120.5,147.1 117.5,151.0 113.4,153.2C109.3,155.4 104.5,158.7 100.0,158.7C95.5,158.7 90.7,155.4 86.6,153.2C82.5,151.0 79.5,147.1 75.4,145.4C71.3,143.7 66.4,144.3 61.9,143.0C57.5,141.6 51.7,140.6 48.6,137.4C45.4,134.3 44.4,128.5 43.0,124.1C41.7,119.6 42.3,114.7 40.6,110.6C38.9,106.5 35.0,103.5 32.8,99.4C30.6,95.3 27.3,90.5 27.3,86.0C27.3,81.5 30.6,76.7 32.8,72.6C35.0,68.5 38.9,65.5 40.6,61.4C42.3,57.3 41.7,52.4 43.0,47.9C44.4,43.5 45.4,37.7 48.6,34.6C51.7,31.4 57.5,30.4 61.9,29.0C66.4,27.7 71.3,28.3 75.4,26.6C79.5,24.9 82.5,21.0 86.6,18.8C90.7,16.6 95.5,13.3 100.0,13.3Z';
+    const MEDAL_INNER_PATH = 'M100.0,20.3C104.0,20.3 108.4,23.1 112.1,25.0C115.9,26.9 118.7,30.2 122.5,31.8C126.2,33.3 130.6,33.0 134.6,34.3C138.6,35.6 143.6,36.7 146.5,39.5C149.3,42.4 150.4,47.4 151.7,51.4C153.0,55.4 152.7,59.8 154.2,63.5C155.8,67.3 159.1,70.1 161.0,73.9C162.9,77.6 165.7,82.0 165.7,86.0C165.7,90.0 162.9,94.4 161.0,98.1C159.1,101.9 155.8,104.7 154.2,108.5C152.7,112.2 153.0,116.6 151.7,120.6C150.4,124.6 149.3,129.6 146.5,132.5C143.6,135.3 138.6,136.4 134.6,137.7C130.6,139.0 126.2,138.7 122.5,140.2C118.7,141.8 115.9,145.1 112.1,147.0C108.4,148.9 104.0,151.7 100.0,151.7C96.0,151.7 91.6,148.9 87.9,147.0C84.1,145.1 81.3,141.8 77.5,140.2C73.8,138.7 69.4,139.0 65.4,137.7C61.4,136.4 56.4,135.3 53.5,132.5C50.7,129.6 49.6,124.6 48.3,120.6C47.0,116.6 47.3,112.2 45.8,108.5C44.2,104.7 40.9,101.9 39.0,98.1C37.1,94.4 34.3,90.0 34.3,86.0C34.3,82.0 37.1,77.6 39.0,73.9C40.9,70.1 44.2,67.3 45.8,63.5C47.3,59.8 47.0,55.4 48.3,51.4C49.6,47.4 50.7,42.4 53.5,39.5C56.4,36.7 61.4,35.6 65.4,34.3C69.4,33.0 73.8,33.3 77.5,31.8C81.3,30.2 84.1,26.9 87.9,25.0C91.6,23.1 96.0,20.3 100.0,20.3Z';
+
+    const buildMedalSvg = (kind, isSketch, uid) => {
+      const isNoHint = kind === 'nohint';
+      const gold = isSketch ? '#cfd3da' : '#f2c43a';
+      const goldRim = isSketch ? '#8b909a' : '#dba822';
+      const body = isSketch ? (isNoHint ? '#565a63' : '#737780') : (isNoHint ? '#18285c' : '#e2263b');
+      const tail = isSketch ? (isNoHint ? '#43474f' : '#5e626b') : (isNoHint ? '#111d46' : '#bd1b2e');
+      const fold = isSketch ? '#2f3239' : (isNoHint ? '#0b1433' : '#8e1322');
+      const emblemStroke = isSketch ? '#373a42' : (isNoHint ? '#111d46' : '#961927');
+      const textFill = isSketch ? '#f7f8fa' : '#ffffff';
+      const arcId = `medal-arc-${kind}-${uid}`;
+
+      const emblem = isNoHint
+        ? `
+          <path d="M100,50 L105.4,71.2 L118.2,65.8 L112.8,78.6 L134,84 L112.8,89.4 L118.2,102.2 L105.4,96.8 L100,118 L94.6,96.8 L81.8,102.2 L87.2,89.4 L66,84 L87.2,78.6 L81.8,65.8 L94.6,71.2 Z"
+                fill="${gold}" stroke="${emblemStroke}" stroke-width="2" stroke-linejoin="round"/>
+        `
+        : `
+          <!-- Small 3-point crown above heart -->
+          <path d="M84.5,67 L79.5,53.5 L92,61.5 L100,49.5 L108,61.5 L120.5,53.5 L115.5,67 Q100,71.5 84.5,67 Z"
+                fill="${gold}" stroke="${emblemStroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <circle cx="79.5" cy="52.5" r="2.7" fill="${gold}" stroke="${emblemStroke}" stroke-width="1.8"/>
+          <circle cx="100" cy="48.5" r="3.0" fill="${gold}" stroke="${emblemStroke}" stroke-width="1.8"/>
+          <circle cx="120.5" cy="52.5" r="2.7" fill="${gold}" stroke="${emblemStroke}" stroke-width="1.8"/>
+          <!-- Bold heart -->
+          <path d="M100,117.5 C85.5,106.5 75,96.5 76.5,86.5 C78,77.2 90,74.5 100,84.2 C110,74.5 122,77.2 123.5,86.5 C125,96.5 114.5,106.5 100,117.5 Z"
+                fill="${gold}" stroke="${emblemStroke}" stroke-width="2.3" stroke-linejoin="round"/>
+        `;
+
+      const labelText = isNoHint ? 'ノーヒントクリア' : 'ワンライフ';
+      const labelFs = isNoHint ? '14.2' : '16.5';
+      const labelLs = isNoHint ? '-0.02em' : '0.05em';
+
+      return `
+        <svg class="detail-medal-svg" viewBox="0 0 200 198" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <path id="${arcId}" d="M32,167 Q100,149 168,167"/>
+          </defs>
+          <!-- Scalloped outer gold rim -->
+          <path d="${MEDAL_OUTER_PATH}" fill="${gold}" stroke="${goldRim}" stroke-width="1.6"/>
+          <!-- Scalloped colored rosette body -->
+          <path d="${MEDAL_INNER_PATH}" fill="${body}"/>
+          <!-- Concentric inner gold ring -->
+          <circle cx="100" cy="86" r="50.5" stroke="${gold}" stroke-width="2.6" fill="none"/>
+          <!-- Center emblem -->
+          ${emblem}
+          <!-- Left & right notched ribbon tails -->
+          <path d="M44,149 L10,159 L21,172 L13,187 L54,174 Z" fill="${tail}" stroke="${gold}" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M156,149 L190,159 L179,172 L187,187 L146,174 Z" fill="${tail}" stroke="${gold}" stroke-width="3.2" stroke-linejoin="round"/>
+          <!-- Ribbon back fold shadows -->
+          <path d="M34,174 L54,174 L54,162 Z" fill="${fold}"/>
+          <path d="M166,174 L146,174 L146,162 Z" fill="${fold}"/>
+          <!-- Front arched banner -->
+          <path d="M27,151 Q100,132 173,151 L167,178 Q100,159 33,178 Z" fill="${body}" stroke="${gold}" stroke-width="3.4" stroke-linejoin="round"/>
+          <!-- Curved label text -->
+          <text fill="${textFill}" font-family="'Noto Sans JP', 'Inter', sans-serif" font-weight="900" font-size="${labelFs}" letter-spacing="${labelLs}">
+            <textPath href="#${arcId}" startOffset="50%" text-anchor="middle">${labelText}</textPath>
+          </text>
+        </svg>`;
+    };
+
+    const medalNoHintSketchSvg = buildMedalSvg('nohint', true, `${device}-sk`);
+    const medalOneLifeSketchSvg = buildMedalSvg('onelife', true, `${device}-sk`);
+    const medalNoHintColorSvg = buildMedalSvg('nohint', false, `${device}-col`);
+    const medalOneLifeColorSvg = buildMedalSvg('onelife', false, `${device}-col`);
+
     const host = document.createElement('div');
     host.id = 'result-transition-host';
     host.className = 'result-transition-host';
@@ -188,7 +300,8 @@
 
       <!-- Layer 1B: WIN / FINISH / LOSE Pencil / Chalk Sketch Print Layer (Purely Decorative, Inert) -->
       <div id="result-sketch-layer" class="result-sketch-layer" data-device="${device}" data-result="win" aria-hidden="true" inert>
-        <img class="sketch-frame-svg only-win-or-finish" src="${frameWinSketch}" width="${frameW}" height="${frameH}" alt="" decoding="async">
+        <img class="sketch-frame-svg only-win" src="${frameWinSketch}" width="${frameW}" height="${frameH}" alt="" decoding="async">
+        <img class="sketch-frame-svg only-finish" src="${frameFinishSketch}" width="${frameW}" height="${frameH}" alt="" decoding="async">
         <img class="sketch-frame-svg only-lose" src="${frameLoseSketch}" width="${loseFrameW}" height="${loseFrameH}" alt="" decoding="async">
 
         <div class="sketch-hero sketch-hero-win only-win">
@@ -263,7 +376,8 @@
 
         <div class="stage-world">
           <div class="card-frame-layer" aria-hidden="true">
-            <img class="card-frame-svg only-win-or-finish" src="${frameWin}" width="${frameW}" height="${frameH}" alt="" decoding="async">
+            <img class="card-frame-svg only-win" src="${frameWin}" width="${frameW}" height="${frameH}" alt="" decoding="async">
+            <img class="card-frame-svg only-finish" src="${frameFinish}" width="${frameW}" height="${frameH}" alt="" decoding="async">
             <img class="card-frame-svg only-lose" src="${frameLose}" width="${loseFrameW}" height="${loseFrameH}" alt="" decoding="async">
           </div>
 
@@ -431,6 +545,11 @@
         </div>
 
         <div class="detail-right-col">
+          <div class="detail-medals-row js-detail-medals" aria-hidden="true">
+            <div class="detail-medal detail-medal--nohint js-medal-nohint">${medalNoHintSketchSvg}</div>
+            <div class="detail-medal detail-medal--onelife js-medal-onelife">${medalOneLifeSketchSvg}</div>
+          </div>
+
           <div class="detail-stats-plaque">
             <img class="detail-stats-plaque-bg" src="assets/result-detail/plaque-result-sketch.svg" width="700" height="132" alt="" decoding="async">
             <div class="detail-stats-inner">
@@ -438,6 +557,11 @@
               <div class="detail-accuracy-group only-accuracy-stat">
                 <span class="detail-acc-label">正答率</span>
                 <span class="detail-acc-val js-detail-accuracy">75%</span>
+              </div>
+              <span class="detail-stats-divider"></span>
+              <div class="detail-passrate-group">
+                <span class="detail-pass-label">パス率</span>
+                <span class="detail-pass-val js-detail-passrate">0%</span>
               </div>
               <span class="detail-stats-divider"></span>
               <div class="detail-time-group">
@@ -448,7 +572,8 @@
           </div>
 
           <div class="detail-action-stack" aria-hidden="true">
-            <div class="detail-btn detail-btn-primary only-next-btn" aria-hidden="true">
+            <div class="detail-btn detail-btn-primary only-next-btn js-detail-next-btn" aria-hidden="true">
+              <span class="detail-next-joker-badge" aria-hidden="true">${jokerFaceSketchSvg}</span>
               <span class="js-detail-next-label">次のステージへ</span><span class="js-detail-next-arrow" aria-hidden="true">${arrowSvg}</span>
             </div>
             <div class="detail-action-duo" aria-hidden="true">
@@ -459,7 +584,7 @@
 
           <div class="detail-share-bar detail-share-bar--sketch" aria-hidden="true">
             <div class="detail-share-btn detail-share-btn--sketch">${shareXSvg}</div>
-            <div class="detail-share-btn detail-share-btn--sketch">${shareIgSvg}</div>
+            <div class="detail-share-btn detail-share-btn--sketch detail-share-btn--line">${shareLineSvg}</div>
             <div class="detail-share-btn detail-share-btn--sketch">${shareScreenshotSvg}</div>
             <div class="detail-share-btn detail-share-btn--sketch">${shareLinkSvg}</div>
           </div>
@@ -515,6 +640,11 @@
         </div>
 
         <div class="detail-right-col">
+          <div class="detail-medals-row js-detail-medals" role="group" aria-label="獲得勲章">
+            <div class="detail-medal detail-medal--nohint js-medal-nohint" role="img" aria-label="ノーヒントクリア">${medalNoHintColorSvg}</div>
+            <div class="detail-medal detail-medal--onelife js-medal-onelife" role="img" aria-label="ワンライフ">${medalOneLifeColorSvg}</div>
+          </div>
+
           <div class="detail-stats-plaque" role="group" aria-label="成績詳細">
             <img class="detail-stats-plaque-bg" src="assets/result-detail/plaque-result.svg" width="700" height="132" alt="" decoding="async">
             <div class="detail-stats-inner">
@@ -522,6 +652,11 @@
               <div class="detail-accuracy-group only-accuracy-stat" aria-hidden="true">
                 <span class="detail-acc-label">正答率</span>
                 <span class="detail-acc-val js-detail-accuracy">75%</span>
+              </div>
+              <span class="detail-stats-divider" aria-hidden="true"></span>
+              <div class="detail-passrate-group" aria-hidden="true">
+                <span class="detail-pass-label">パス率</span>
+                <span class="detail-pass-val js-detail-passrate">0%</span>
               </div>
               <span class="detail-stats-divider" aria-hidden="true"></span>
               <div class="detail-time-group" aria-hidden="true">
@@ -532,7 +667,8 @@
           </div>
 
           <div class="detail-action-stack" role="group" aria-label="画面遷移アクション">
-            <button type="button" id="detail-btn-next" class="detail-btn detail-btn-primary detail-btn-action-active only-next-btn">
+            <button type="button" id="detail-btn-next" class="detail-btn detail-btn-primary detail-btn-action-active only-next-btn js-detail-next-btn">
+              <span class="detail-next-joker-badge" aria-hidden="true">${jokerFaceColorSvg}</span>
               <span class="js-detail-next-label">次のステージへ</span><span class="js-detail-next-arrow" aria-hidden="true">${arrowSvg}</span>
             </button>
             <div class="detail-action-duo">
@@ -546,8 +682,8 @@
               <button type="button" id="detail-share-x" class="detail-share-btn detail-share-btn--x detail-btn-action-active" aria-label="X (Twitter)で共有" data-tooltip="Xで共有">
                 ${shareXSvg}
               </button>
-              <button type="button" id="detail-share-ig" class="detail-share-btn detail-share-btn--ig detail-btn-action-active" aria-label="Instagramで共有" data-tooltip="Instagram">
-                ${shareIgSvg}
+              <button type="button" id="detail-share-line" class="detail-share-btn detail-share-btn--line detail-btn-action-active" aria-label="LINEで共有" data-tooltip="LINEで共有">
+                ${shareLineSvg}
               </button>
               <button type="button" id="detail-share-ss" class="detail-share-btn detail-share-btn--ss detail-btn-action-active" aria-label="結果画面のスクリーンショットを保存" data-tooltip="画像を保存">
                 ${shareScreenshotSvg}
@@ -618,7 +754,7 @@
       this.detailRetryBtn = this.hostEl.querySelector('#detail-btn-retry');
       this.detailHomeBtn = this.hostEl.querySelector('#detail-btn-home');
       this.detailShareXBtn = this.hostEl.querySelector('#detail-share-x');
-      this.detailShareIgBtn = this.hostEl.querySelector('#detail-share-ig');
+      this.detailShareLineBtn = this.hostEl.querySelector('#detail-share-line');
       this.detailShareSsBtn = this.hostEl.querySelector('#detail-share-ss');
       this.detailShareCopyBtn = this.hostEl.querySelector('#detail-share-copy');
       this.detailShareLinkSource = this.hostEl.querySelector('#detail-share-link-source');
@@ -637,7 +773,7 @@
         this.detailRetryBtn,
         this.detailHomeBtn,
         this.detailShareXBtn,
-        this.detailShareIgBtn,
+        this.detailShareLineBtn,
         this.detailShareSsBtn,
         this.detailShareCopyBtn,
       ]);
@@ -701,8 +837,8 @@
           e.preventDefault();
           e.stopPropagation();
           if (this.isInputLocked || this.state !== 'detail') return;
-          // Stage 5 "再挑戦" returns to Stage 5 PLAY; Stages 1–4 "次のステージへ" advances to Stage N+1 PLAY!
-          const nextStageId = this.currentStageId >= 5 ? 5 : this.currentStageId + 1;
+          // Stage 4 (Joker) "再挑戦" returns to Stage 4 PLAY; Stages 1–3 "次のステージへ" advances to Stage N+1 PLAY!
+          const nextStageId = this.currentStageId >= 4 ? 4 : this.currentStageId + 1;
           this.transitionCurtainToPlay({ stageId: nextStageId });
         });
       }
@@ -735,7 +871,7 @@
         });
       }
 
-      // Wire Result Detail Share Actions (X/Twitter, Instagram, Screenshot Save, Copy Link)
+      // Wire Result Detail Share Actions (X/Twitter, LINE, Screenshot Save, Copy Link)
       this.bindDetailShareActions();
 
       // Layer 3: Preloaded Live Production Home Screen (./home/)
@@ -885,7 +1021,7 @@
     }
 
     // =========================================================================
-    // RESULT DETAIL SHARE BAR (X/Twitter, Instagram, Screenshot PNG, Copy Link)
+    // RESULT DETAIL SHARE BAR (X/Twitter, LINE, Screenshot PNG, Copy Link)
     // =========================================================================
     reportShareFeedback(button, ok, message) {
       if (button) {
@@ -948,44 +1084,26 @@
           e.preventDefault();
           e.stopPropagation();
           if (this.isInputLocked || this.state !== 'detail' || !window.ResultShare) return;
-          Promise.resolve(window.ResultShare.shareToTwitter(
-            this.detailColorStage,
-            this.activeDetailData || {},
-            this.device
-          )).then((res) => {
-            this.reportShareFeedback(
-              null,
-              true,
-              res && res.imageCopied
-                ? '画像をコピー＆保存しXを開きました（貼り付けて添付）'
-                : 'リザルト画像を保存しXを開きました（画像を添付して投稿）'
-            );
-          }).catch(() => {
+          try {
+            window.ResultShare.shareToTwitter(this.activeDetailData || {});
+            this.reportShareFeedback(null, true, 'X (Twitter) の投稿画面を開きました');
+          } catch (_) {
             this.reportShareFeedback(null, false, 'X (Twitter) 共有の準備に失敗しました');
-          });
+          }
         });
       }
 
-      if (this.detailShareIgBtn) {
-        this.detailShareIgBtn.addEventListener('click', (e) => {
+      if (this.detailShareLineBtn) {
+        this.detailShareLineBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
           if (this.isInputLocked || this.state !== 'detail' || !window.ResultShare) return;
-          Promise.resolve(window.ResultShare.shareToInstagram(
-            this.detailColorStage,
-            this.activeDetailData || {},
-            this.device
-          )).then((res) => {
-            this.reportShareFeedback(
-              null,
-              true,
-              res && res.textCopied
-                ? '画像を保存＆文章コピーしてInstagramを開きました'
-                : 'リザルト画像を保存しInstagramを開きました'
-            );
-          }).catch(() => {
-            this.reportShareFeedback(null, false, 'Instagram共有の準備に失敗しました');
-          });
+          try {
+            window.ResultShare.shareToLine(this.activeDetailData || {});
+            this.reportShareFeedback(null, true, 'LINEの共有画面を開きました');
+          } catch (_) {
+            this.reportShareFeedback(null, false, 'LINE共有の準備に失敗しました');
+          }
         });
       }
 
@@ -1044,6 +1162,10 @@
         stageName: opts.stageName || 'ジャック・カルテット',
         correctCount: typeof opts.correctCount === 'number' ? opts.correctCount : 3,
         totalCount: typeof opts.totalCount === 'number' ? opts.totalCount : 4,
+        passCount: typeof opts.passCount === 'number' ? opts.passCount : 0,
+        passRatePct: typeof opts.passRatePct === 'number' ? opts.passRatePct : null,
+        noHintClear: Boolean(opts.noHintClear),
+        oneLifeClear: Boolean(opts.oneLifeClear),
         heartsLeft: typeof opts.heartsLeft === 'number' ? opts.heartsLeft : 2,
         maxHearts: typeof opts.maxHearts === 'number' ? opts.maxHearts : 3,
         timeText: opts.timeText || '00:42',
@@ -1396,12 +1518,16 @@
     }
 
     transitionFadeToWin({
-      stageId = 4,
-      stageLabel = 'STAGE 4',
+      stageId = 3,
+      stageLabel = 'STAGE 3',
       stageName = 'ロイヤル・フラッシュ',
-      correctCount = 10,
-      totalCount = 10,
+      correctCount = 5,
+      totalCount = 5,
       scoreText,
+      passCount = 0,
+      passRatePct = null,
+      noHintClear = false,
+      oneLifeClear = false,
       heartsLeft = 3,
       maxHearts = 3,
       timeText = '01:00',
@@ -1421,6 +1547,10 @@
             correctCount,
             totalCount,
             scoreText: scoreText || `${correctCount} / ${totalCount}`,
+            passCount,
+            passRatePct,
+            noHintClear,
+            oneLifeClear,
             heartsLeft,
             maxHearts,
             timeText,
@@ -1913,6 +2043,10 @@
       correctCount = 3,
       totalCount = 4,
       scoreText,
+      passCount = 0,
+      passRatePct = null,
+      noHintClear = false,
+      oneLifeClear = false,
       heartsLeft = 2,
       maxHearts = 3,
       timeText,
@@ -1922,8 +2056,8 @@
       this.resultMode = outcome === 'finish'
         ? 'finish'
         : (outcome === 'lose' ? 'lose' : 'win');
-      // Stage 5 unifies WIN & LOSE into the dedicated Joker-King FINISH! screen!
-      if (!isLounge && stageId === 5 && (this.resultMode === 'win' || this.resultMode === 'lose')) {
+      // Stage 4 (Joker) unifies WIN & LOSE into the dedicated Joker-King FINISH! screen!
+      if (!isLounge && stageId === 4 && (this.resultMode === 'win' || this.resultMode === 'lose')) {
         this.resultMode = 'finish';
       }
       this.sketchLayer.dataset.result = this.resultMode;
@@ -1934,16 +2068,35 @@
         this.winHomeBtn.disabled = !allowWinHome;
       }
 
-      const detailMode = isLounge ? 'lounge' : (stageId === 5 ? 'stage5' : 'stage');
+      const detailMode = isLounge ? 'lounge' : (stageId === 4 ? 'stage5' : 'stage');
       this.detailSketchLayer.dataset.mode = detailMode;
       this.detailColorStage.dataset.mode = detailMode;
 
       const safeTotal = Math.max(1, Number(totalCount) || 4);
       const safeCorrect = clamp(Number(correctCount) || 0, 0, safeTotal);
       const accuracyPct = Math.round((safeCorrect / safeTotal) * 100);
+      const safePassCount = clamp(Number(passCount) || 0, 0, safeTotal);
+      const resolvedPassRatePct = typeof passRatePct === 'number' && Number.isFinite(passRatePct)
+        ? clamp(Math.round(passRatePct), 0, 100)
+        : Math.round((safePassCount / safeTotal) * 100);
+      const showNoHintMedal = Boolean(noHintClear);
+      const showOneLifeMedal = Boolean(oneLifeClear);
+      const hasAnyMedal = showNoHintMedal || showOneLifeMedal;
       const scText = scoreText || `${safeCorrect} / ${safeTotal}`;
       const tmText = timeText || (this.resultMode === 'lose' ? '00:58' : '00:42');
       const diffText = String(difficultyLabel || difficulty || 'EASY').toUpperCase();
+
+      this.detailSketchLayer.classList.toggle('has-medals', hasAnyMedal);
+      this.detailColorStage.classList.toggle('has-medals', hasAnyMedal);
+      this.hostEl.querySelectorAll('.js-detail-medals').forEach((el) => {
+        el.hidden = !hasAnyMedal;
+      });
+      this.hostEl.querySelectorAll('.js-medal-nohint').forEach((el) => {
+        el.hidden = !showNoHintMedal;
+      });
+      this.hostEl.querySelectorAll('.js-medal-onelife').forEach((el) => {
+        el.hidden = !showOneLifeMedal;
+      });
 
       this.hostEl.querySelectorAll('.js-res-stage').forEach((el) => { el.textContent = stageLabel; });
       this.hostEl.querySelectorAll('.js-res-score').forEach((el) => { el.textContent = scText; });
@@ -1963,6 +2116,10 @@
         correctCount: safeCorrect,
         totalCount: safeTotal,
         accuracyPct,
+        passCount: safePassCount,
+        passRatePct: resolvedPassRatePct,
+        noHintClear: showNoHintMedal,
+        oneLifeClear: showOneLifeMedal,
         heartsLeft,
         maxHearts,
         timeText: tmText,
@@ -1975,6 +2132,7 @@
       this.hostEl.querySelectorAll('.js-detail-num').forEach((el) => { el.textContent = String(safeCorrect); });
       this.hostEl.querySelectorAll('.js-detail-den').forEach((el) => { el.textContent = String(safeTotal); });
       this.hostEl.querySelectorAll('.js-detail-accuracy').forEach((el) => { el.textContent = `${accuracyPct}%`; });
+      this.hostEl.querySelectorAll('.js-detail-passrate').forEach((el) => { el.textContent = `${resolvedPassRatePct}%`; });
       this.hostEl.querySelectorAll('.js-detail-time').forEach((el) => { el.textContent = tmText; });
 
       const isWideScore = safeTotal >= 10 || safeCorrect >= 10;
@@ -1982,8 +2140,13 @@
         el.classList.toggle('is-wide-score', isWideScore);
       });
 
-      // Stage 5 primary button becomes "再挑戦" (without right arrow); Stages 1–4 stay "次のステージへ →"
-      const isFinalStage = !isLounge && stageId >= 5;
+      // Stage 4 (Joker) primary button becomes "再挑戦" (without right arrow); Stages 1–3 stay "次のステージへ →"
+      // Stage 3 -> Stage 4 ("オール・イン: ジョーカー") gets purple Joker styling + peeking Joker face icon!
+      const isFinalStage = !isLounge && stageId >= 4;
+      const isStageToJoker = !isLounge && stageId === 3;
+      this.hostEl.querySelectorAll('.js-detail-next-btn').forEach((el) => {
+        el.classList.toggle('is-joker-next', isStageToJoker);
+      });
       this.hostEl.querySelectorAll('.js-detail-next-label').forEach((el) => {
         el.textContent = isFinalStage ? '再挑戦' : '次のステージへ';
       });
@@ -2004,11 +2167,16 @@
       }
 
       if (this.detailSrHeading) {
+        const medalLabels = [
+          showNoHintMedal ? 'ノーヒントクリア' : '',
+          showOneLifeMedal ? 'ワンライフ' : '',
+        ].filter(Boolean).join(' ');
+        const medalSuffix = medalLabels ? ` 獲得勲章 ${medalLabels}` : '';
         this.detailSrHeading.textContent = isLounge
-          ? `ラウンジリザルト ${diffText} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% タイム ${tmText}`
+          ? `ラウンジリザルト ${diffText} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`
           : (detailMode === 'stage5'
-            ? `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% タイム ${tmText}`
-            : `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 残ライフ ${heartsLeft} タイム ${tmText}`);
+            ? `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`
+            : `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 残ライフ ${heartsLeft} パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`);
       }
     }
 
@@ -2138,6 +2306,10 @@
       correctCount,
       totalCount = 4,
       scoreText,
+      passCount = 0,
+      passRatePct = null,
+      noHintClear = false,
+      oneLifeClear = false,
       heartsLeft,
       maxHearts = 3,
       timeText,
@@ -2146,7 +2318,7 @@
       onComplete,
     } = {}) {
       this._lastInspect = null;
-      const resolvedOutcome = (stageId === 5 || outcome === 'finish')
+      const resolvedOutcome = (stageId === 4 || outcome === 'finish')
         ? 'finish'
         : (outcome === 'lose' ? 'lose' : 'win');
       const isLightCard = resolvedOutcome !== 'lose';
@@ -2166,6 +2338,10 @@
         correctCount: resolvedCorrect,
         totalCount,
         scoreText: scoreText || `${resolvedCorrect} / ${totalCount}`,
+        passCount,
+        passRatePct,
+        noHintClear,
+        oneLifeClear,
         heartsLeft: resolvedHearts,
         maxHearts,
         timeText: timeText || (isLightCard ? '00:42' : '00:58'),
@@ -2287,6 +2463,10 @@
         stageName: opts.stageName || 'ジャック・カルテット',
         correctCount: typeof opts.correctCount === 'number' ? opts.correctCount : 3,
         totalCount: typeof opts.totalCount === 'number' ? opts.totalCount : 4,
+        passCount: typeof opts.passCount === 'number' ? opts.passCount : 0,
+        passRatePct: typeof opts.passRatePct === 'number' ? opts.passRatePct : null,
+        noHintClear: Boolean(opts.noHintClear),
+        oneLifeClear: Boolean(opts.oneLifeClear),
         heartsLeft: typeof opts.heartsLeft === 'number' ? opts.heartsLeft : 2,
         maxHearts: typeof opts.maxHearts === 'number' ? opts.maxHearts : 3,
         timeText: opts.timeText || '00:42',

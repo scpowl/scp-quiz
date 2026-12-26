@@ -28,10 +28,76 @@
   const SFX_SPECS = Object.freeze({
     correct:            { file: 'correct.mp3',            volume: 0.72 },
     wrong:              { file: 'wrong.mp3',              volume: 0.72 },
+    pass:               { file: 'pass.mp3',               volume: 0.78 },
+    tap:                { file: 'tap.mp3',                volume: 0.52, voices: 3 },
     stage5_flame:       { file: 'stage5-flame.mp3',       volume: 0.80 },
     stage5_flame_burst: { file: 'stage5-flame-short.mp3', volume: 0.82 },
     stage5_impact:      { file: 'stage5-impact.mp3',      volume: 0.90 },
   });
+
+  const TAP_TARGET_SELECTOR = [
+    'button:not(:disabled)',
+    'a[href]',
+    '[role="button"]:not([aria-disabled="true"])',
+    '[role="tab"]',
+    'input[type="checkbox"]:not(:disabled)',
+    'input[type="radio"]:not(:disabled)',
+    'label.setting-row',
+    'label.lounge-card-btn',
+    'label.lounge-chip-btn',
+    '.lounge-card',
+    '.lounge-chip',
+    '.intro-title-screen',
+  ].join(', ');
+
+  function bindGlobalTapSfx(playTapFn) {
+    let lastTapTs = 0;
+    document.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const target = e.target && e.target.closest ? e.target.closest(TAP_TARGET_SELECTOR) : null;
+      if (!target) return;
+      if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+
+      // Skip PASS button (dedicated pass.mp3 plays immediately)
+      if (target.id === 'btn-pass-question') return;
+
+      // Skip Submit button when submitting a non-empty answer (correct/wrong SFX plays immediately)
+      if (target.id === 'btn-submit-answer') {
+        const inputEl = document.getElementById('quiz-input');
+        if (inputEl && inputEl.value.trim().length > 0) return;
+      }
+
+      // Skip tapping inactive/unready Title screen
+      if (target.classList.contains('intro-title-screen')) {
+        if (target.getAttribute('aria-hidden') === 'true') return;
+        const tapHint = target.querySelector('#intro-tap-start');
+        if (tapHint && !tapHint.classList.contains('is-visible')) return;
+      }
+
+      // Sound Gate screen: never play tap on OFF selection or GO while OFF is selected
+      if (target.id === 'intro-btn-sound-off') return;
+      if (target.id === 'intro-btn-go') {
+        const onBtn = document.getElementById('intro-btn-sound-on');
+        if (onBtn && !onBtn.classList.contains('active')) return;
+      }
+
+      // Settings Sound switch: skip tap when turning sound OFF
+      if (target.id === 'setting-sound' && !target.checked) return;
+      if (target.matches && target.matches('label.setting-row[for="setting-sound"]')) {
+        const cb = document.getElementById('setting-sound');
+        if (cb && cb.checked) return;
+      }
+
+      const now = performance.now();
+      if (now - lastTapTs < 85) return;
+      lastTapTs = now;
+
+      const forcePreview =
+        target.id === 'intro-btn-sound-on' ||
+        (target.id === 'intro-btn-go' && Boolean(document.getElementById('intro-btn-sound-on')?.classList.contains('active')));
+      playTapFn(forcePreview);
+    }, true);
+  }
 
   const PLAY_TRACK_KEYS = new Set(['play_normal', 'play_calm', 'play_hard', 'play_stage5']);
 
@@ -77,6 +143,7 @@
       this.fadingAudios = new Set();
       this.audioPool = new Map();
       this.sfxPool = new Map();
+      this.sfxVoiceIdx = new Map();
       this.pendingUnlock = false;
       this.fadeRafs = new WeakMap();
       this.loopGapTimer = 0;
@@ -325,7 +392,9 @@
       if (trackKey === 'warning') {
         this.preloadSfx(['stage5_flame', 'stage5_flame_burst', 'stage5_impact']);
       } else if (PLAY_TRACK_KEYS.has(trackKey)) {
-        this.preloadSfx(['correct', 'wrong']);
+        this.preloadSfx(['correct', 'wrong', 'pass', 'tap']);
+      } else {
+        this.preloadSfx(['tap']);
       }
       return this._ensurePlaying(trackKey, opts);
     }
@@ -333,7 +402,7 @@
     _resolveStageTrackKey(stageId) {
       if (this.calmPlayMusic) return 'play_calm';
       const id = Number(stageId) || 1;
-      if (id === 5) return 'play_stage5';
+      if (id >= 4) return 'play_stage5';
       if (id >= 3) return 'play_hard';
       return 'play_normal';
     }
@@ -401,23 +470,32 @@
       keys.forEach((k) => {
         const spec = SFX_SPECS[k];
         if (!spec || this.sfxPool.has(k)) return;
-        const audio = new Audio(resolveSfxUrl(spec.file));
-        audio.preload = 'auto';
-        this.sfxPool.set(k, audio);
+        const count = Math.max(1, spec.voices || 1);
+        const voices = [];
+        for (let i = 0; i < count; i++) {
+          const audio = new Audio(resolveSfxUrl(spec.file));
+          audio.preload = 'auto';
+          voices.push(audio);
+        }
+        this.sfxPool.set(k, voices);
+        this.sfxVoiceIdx.set(k, 0);
       });
     }
 
-    playSfx(sfxKey) {
-      if (!this.enabled || document.hidden) return;
+    playSfx(sfxKey, opts = {}) {
+      if ((!this.enabled && !(opts && opts.force)) || document.hidden) return;
       const spec = SFX_SPECS[sfxKey];
       if (!spec) return;
       try {
-        let audio = this.sfxPool.get(sfxKey);
-        if (!audio) {
-          audio = new Audio(resolveSfxUrl(spec.file));
-          audio.preload = 'auto';
-          this.sfxPool.set(sfxKey, audio);
+        let voices = this.sfxPool.get(sfxKey);
+        if (!voices) {
+          this.preloadSfx([sfxKey]);
+          voices = this.sfxPool.get(sfxKey);
         }
+        if (!voices || voices.length === 0) return;
+        const idx = (this.sfxVoiceIdx.get(sfxKey) || 0) % voices.length;
+        this.sfxVoiceIdx.set(sfxKey, (idx + 1) % voices.length);
+        const audio = voices[idx];
         audio.volume = spec.volume;
         audio.currentTime = 0;
         const p = audio.play();
@@ -467,6 +545,10 @@
 
   if (!isEmbedded) {
     window.SCPBgm = new BgmManager();
+    window.SCPBgm.preloadSfx(['tap']);
+    bindGlobalTapSfx((forcePreview) => {
+      window.SCPBgm.playSfx('tap', forcePreview ? { force: true } : undefined);
+    });
   } else {
     // Embedded child proxy: forwards BGM commands & audio-unlock gestures to parent shell
     window.SCPBgm = {
@@ -487,6 +569,10 @@
       setDucked() {},
       getState() { return { delegatedToParent: true }; },
     };
+
+    bindGlobalTapSfx(() => {
+      window.SCPBgm.playSfx('tap');
+    });
 
     const forwardUnlock = () => {
       try { window.parent.postMessage({ type: 'scp-audio-unlock' }, '*'); } catch (_) {}

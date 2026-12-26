@@ -156,6 +156,30 @@
               </div>
             </header>
 
+            <!-- Victory Correct-Count Progress Gauge (Stage 1-4: Revived Gold Casino Gauge + Crown) -->
+            <div id="hud-goal-bar" class="hud-goal-bar" role="group" aria-label="勝利条件の正解進捗">
+              <div class="hud-goal-track-shell">
+                <progress id="quiz-goal-progress" class="hud-goal-progress" value="0" max="5" aria-label="勝利条件まで 0 / 5 問正解"></progress>
+              </div>
+              <div class="hud-goal-crown-badge" aria-hidden="true">
+                <svg class="hud-goal-crown-svg" viewBox="0 0 28 24" fill="none">
+                  <defs>
+                    <linearGradient id="goalCrownGoldPc" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fff0b5"/>
+                      <stop offset="45%" stop-color="#e5be62"/>
+                      <stop offset="100%" stop-color="#b48528"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M3 18.5L1.5 6.5L8.2 11.2L14 3.2L19.8 11.2L26.5 6.5L25 18.5H3Z" fill="url(#goalCrownGoldPc)" stroke="#5c3d0b" stroke-width="1.35" stroke-linejoin="round"/>
+                  <rect x="3.2" y="19.2" width="21.6" height="3.2" rx="1.5" fill="url(#goalCrownGoldPc)" stroke="#5c3d0b" stroke-width="1.15"/>
+                  <circle cx="14" cy="2.6" r="1.7" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.9"/>
+                  <circle cx="1.6" cy="5.8" r="1.4" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.8"/>
+                  <circle cx="26.4" cy="5.8" r="1.4" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.8"/>
+                </svg>
+                <span id="hud-goal-count" class="hud-goal-count">0/5</span>
+              </div>
+            </div>
+
             <!-- 2.5D Playing Card Stage -->
             <div id="card-slot" class="card-slot" title="クリックで問題文を即時全表示">
               <div id="card-pivot" class="card-pivot" data-face="back">
@@ -217,13 +241,39 @@
               </div>
             </form>
 
-            <!-- Bottom-Right Pass Button -->
-            <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" aria-label="この問題をパス（ライフを1消費）">
-              <span>パス</span>
-              <span class="btn-pass-cost">(-<svg class="btn-pass-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-              </svg>)</span>
+            <!-- Bottom-Right Pass Button (Modern Web Guidance: accessible cooldown + Stage 5 Joker prank theme) -->
+            <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" data-pass-state="ready" aria-describedby="pass-btn-hint" aria-label="この問題をパス（ライフ消費なし）">
+              <span class="btn-pass-normal">
+                <svg class="btn-pass-skip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="5 5 14 12 5 19 5 5" fill="currentColor"/>
+                  <line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>
+                </svg>
+                <span class="btn-pass-label">パス</span>
+                <span class="btn-pass-pips" aria-hidden="true">
+                  <span class="pass-pip is-available"></span>
+                  <span class="pass-pip is-available"></span>
+                  <span class="pass-pip is-available"></span>
+                </span>
+              </span>
+              <span class="btn-pass-joker">
+                <svg class="btn-pass-joker-icon" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+                  <path d="M18 11C14 5 7 4 4 10C7 10 10 12 12 16Z" fill="#d92638" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                  <path d="M18 11C22 5 29 4 32 10C29 10 26 12 24 16Z" fill="#d92638" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                  <path d="M12 16C13 8 23 8 24 16Z" fill="#23377a" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                  <rect x="10.5" y="15.5" width="15" height="3.2" rx="1.6" fill="#f2c95c" stroke="#1b102c" stroke-width="1.2"/>
+                  <circle cx="3.8" cy="10.5" r="2.1" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                  <circle cx="32.2" cy="10.5" r="2.1" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                  <circle cx="18" cy="6.2" r="2.2" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                  <path d="M11.5 22C13.8 26.8 22.2 26.8 24.5 22" stroke="#f7d56b" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M13 23.2C15.5 25 20.5 25 23 23.2" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round"/>
+                </svg>
+                <span class="btn-pass-joker-copy">
+                  <span class="btn-pass-joker-tag" aria-hidden="true">JOKER TRICK!</span>
+                  <span class="btn-pass-joker-label">パス封印中</span>
+                </span>
+              </span>
             </button>
+            <span id="pass-btn-hint" class="visually-hidden">ライフ消費なしで次の問題へ進みます。</span>
           </div>
 
           <!-- Red Damage Vignette -->
@@ -362,6 +412,30 @@
               </div>
             </header>
 
+            <!-- Victory Correct-Count Progress Gauge (Stage 1-4: Revived Gold Casino Gauge + Crown) -->
+            <div id="hud-goal-bar" class="hud-goal-bar" role="group" aria-label="勝利条件の正解進捗">
+              <div class="hud-goal-track-shell">
+                <progress id="quiz-goal-progress" class="hud-goal-progress" value="0" max="5" aria-label="勝利条件まで 0 / 5 問正解"></progress>
+              </div>
+              <div class="hud-goal-crown-badge" aria-hidden="true">
+                <svg class="hud-goal-crown-svg" viewBox="0 0 28 24" fill="none">
+                  <defs>
+                    <linearGradient id="goalCrownGoldSp" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fff0b5"/>
+                      <stop offset="45%" stop-color="#e5be62"/>
+                      <stop offset="100%" stop-color="#b48528"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M3 18.5L1.5 6.5L8.2 11.2L14 3.2L19.8 11.2L26.5 6.5L25 18.5H3Z" fill="url(#goalCrownGoldSp)" stroke="#5c3d0b" stroke-width="1.35" stroke-linejoin="round"/>
+                  <rect x="3.2" y="19.2" width="21.6" height="3.2" rx="1.5" fill="url(#goalCrownGoldSp)" stroke="#5c3d0b" stroke-width="1.15"/>
+                  <circle cx="14" cy="2.6" r="1.7" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.9"/>
+                  <circle cx="1.6" cy="5.8" r="1.4" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.8"/>
+                  <circle cx="26.4" cy="5.8" r="1.4" fill="#fff0b8" stroke="#5c3d0b" stroke-width="0.8"/>
+                </svg>
+                <span id="hud-goal-count" class="hud-goal-count">0/5</span>
+              </div>
+            </div>
+
             <!-- Mobile Top Answer Input Row -->
             <form id="quiz-form" class="quiz-form" novalidate autocomplete="off">
               <div class="quiz-input-row">
@@ -427,12 +501,38 @@
 
             <!-- Bottom-Right Pass Action Row (normal flex flow, never overlaps card) -->
             <div class="play-actions-row">
-              <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" aria-label="この問題をパス（ライフを1消費）">
-                <span>パス</span>
-                <span class="btn-pass-cost">(-<svg class="btn-pass-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                </svg>)</span>
+              <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" data-pass-state="ready" aria-describedby="pass-btn-hint" aria-label="この問題をパス（ライフ消費なし）">
+                <span class="btn-pass-normal">
+                  <svg class="btn-pass-skip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="5 5 14 12 5 19 5 5" fill="currentColor"/>
+                    <line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>
+                  </svg>
+                  <span class="btn-pass-label">パス</span>
+                  <span class="btn-pass-pips" aria-hidden="true">
+                    <span class="pass-pip is-available"></span>
+                    <span class="pass-pip is-available"></span>
+                    <span class="pass-pip is-available"></span>
+                  </span>
+                </span>
+                <span class="btn-pass-joker">
+                  <svg class="btn-pass-joker-icon" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+                    <path d="M18 11C14 5 7 4 4 10C7 10 10 12 12 16Z" fill="#d92638" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M18 11C22 5 29 4 32 10C29 10 26 12 24 16Z" fill="#d92638" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M12 16C13 8 23 8 24 16Z" fill="#23377a" stroke="#1b102c" stroke-width="1.4" stroke-linejoin="round"/>
+                    <rect x="10.5" y="15.5" width="15" height="3.2" rx="1.6" fill="#f2c95c" stroke="#1b102c" stroke-width="1.2"/>
+                    <circle cx="3.8" cy="10.5" r="2.1" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                    <circle cx="32.2" cy="10.5" r="2.1" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                    <circle cx="18" cy="6.2" r="2.2" fill="#f7d56b" stroke="#1b102c" stroke-width="1.1"/>
+                    <path d="M11.5 22C13.8 26.8 22.2 26.8 24.5 22" stroke="#f7d56b" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M13 23.2C15.5 25 20.5 25 23 23.2" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round"/>
+                  </svg>
+                  <span class="btn-pass-joker-copy">
+                    <span class="btn-pass-joker-tag" aria-hidden="true">JOKER TRICK!</span>
+                    <span class="btn-pass-joker-label">パス封印中</span>
+                  </span>
+                </span>
               </button>
+              <span id="pass-btn-hint" class="visually-hidden">ライフ消費なしで次の問題へ進みます。</span>
             </div>
           </div>
 
@@ -1343,7 +1443,7 @@ body.is-production-home {
       `).join('');
 
       const slots = Array.from(track.querySelectorAll('.pc-card-slot'));
-      const stage5Slot = slots[4];
+      const stage5Slot = slots[STAGES.length - 1];
       slots.forEach((slot) => {
         const card = slot.querySelector('.stage-card');
         if (card) attachCard25D(card);
@@ -1372,8 +1472,9 @@ body.is-production-home {
       }
 
       function getActiveDotIndex(visCount) {
-        if (currentOffset === 2 && stage5Visible && !stage5Concealed) {
-          return 4;
+        const maxOff = getMaxOffset();
+        if (maxOff > 0 && currentOffset >= maxOff && stage5Visible && !stage5Concealed) {
+          return STAGES.length - 1;
         }
         return Math.min(visCount - 1, currentOffset + 1);
       }
@@ -1499,7 +1600,7 @@ body.is-production-home {
           setStage5UnlockedState: setStage5Unlocked,
           unlockStage5Card: () => {
             stage5Concealed = false;
-            if (progressCtrl) progressCtrl.unlockStage(5);
+            if (progressCtrl) progressCtrl.unlockStage(STAGES.length);
             updateCarousel(false);
           }
         });
@@ -1538,7 +1639,7 @@ body.is-production-home {
       `).join('');
 
       const slides = Array.from(track.querySelectorAll('.sp-slide'));
-      const stage5Slide = slides[4];
+      const stage5Slide = slides[STAGES.length - 1];
       const cards = slides.map((s) => s.querySelector('.stage-card'));
       bindCardInfoToggles(track);
       let activeIndex = 0;
@@ -1787,7 +1888,7 @@ body.is-production-home {
           focusStage: (stageId, instant) => focusSpStage(stageId, instant),
           setStage5UnlockedState: setStage5Unlocked,
           unlockStage5Card: () => {
-            if (progressCtrl) progressCtrl.unlockStage(5);
+            if (progressCtrl) progressCtrl.unlockStage(STAGES.length);
             updateSnappedState(activeIndex, false);
           }
         });

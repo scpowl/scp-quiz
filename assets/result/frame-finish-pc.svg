@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1125" width="2000" height="1125" fill="none">
+  <defs>
+    <!-- Classic Condensed Playing-Card Serif "F" + Crisp Spade Index -->
+    <g id="finish-index">
+      <!-- Tall playing-card serif F centered around x=0, y=0..92 -->
+      <path fill="#0b0d14" d="
+        M -30 0 H 32 V 23 H 25 C 24 14 20 9 11 9 H -5 V 41 H 13 C 17 41 19 38 20 32 H 26 V 58 H 20 C 19 52 17 49 13 49 H -5 V 85 H 6 V 92 H -30 V 85 H -21 V 7 H -30 Z
+      "/>
+      <!-- Crisp Black Spade centered around x=0, y=108..196 -->
+      <path fill="#0b0d14" d="
+        M 0 108
+        C -10 124 -36 144 -36 164
+        C -36 177 -26 184 -15 184
+        C -8 184 -4 180 -2 175
+        C -3 185 -7 192 -15 196
+        H 15
+        C 7 192 3 185 2 175
+        C 4 180 8 184 15 184
+        C 26 184 36 177 36 164
+        C 36 144 10 124 0 108 Z
+      "/>
+    </g>
+  </defs>
+
+  <!-- Inner Royal Navy Playing Card Border with Top-Left & Bottom-Right Index Cutouts -->
+  <path
+    d="M 164 60 H 1938 V 846"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M 1836 1065 H 62 V 279"
+    stroke="#141f56"
+    stroke-width="6.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Top-Left F + Spade -->
+  <use href="#finish-index" transform="translate(90, 56)" />
+
+  <!-- Bottom-Right Inverted F + Spade -->
+  <use href="#finish-index" transform="translate(1910, 1069) rotate(180)" />
+</svg>

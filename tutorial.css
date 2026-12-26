@@ -205,36 +205,6 @@
   font-size: clamp(10px, 2.7cqw, 11.5px);
 }
 
-.tut-demo-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background-color: #1b2d17;
-  border: 1.5px solid #c9a84c;
-  color: #f2d57c;
-  font-family: 'Inter', 'Noto Sans JP', sans-serif;
-  font-size: clamp(10px, 0.9cqw, 11.5px);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.tutorial-overlay[data-device="mobile"] .tut-demo-tag {
-  padding: 2.5px 7px;
-  font-size: clamp(9.5px, 2.5cqw, 11px);
-}
-
-.tut-demo-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #f2c43d;
-  flex: none;
-}
-
 .tut-skip-btn {
   flex: none;
   white-space: nowrap;
@@ -265,6 +235,7 @@
 
 .tut-skip-btn:focus-visible,
 .tut-btn:focus-visible,
+.tut-topic-btn:focus-visible,
 .tut-confirm-btn:focus-visible {
   outline: 2.5px solid #f7df99;
   outline-offset: 2px;
@@ -297,6 +268,7 @@
   font-weight: 500;
   line-height: 1.65;
   font-size: clamp(12.5px, 1.12cqw, 15px);
+  white-space: pre-line;
   user-select: text;
   -webkit-user-select: text;
   cursor: text;
@@ -305,6 +277,82 @@
 .tutorial-overlay[data-device="mobile"] .tut-body {
   font-size: clamp(12px, 3.3cqw, 14.2px);
   line-height: 1.58;
+}
+
+/* Vertical 4-button Topic Picker on Hub Step 2 */
+.tut-topic-list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+  user-select: none;
+}
+
+.tut-topic-list[hidden] {
+  display: none;
+}
+
+.tut-topic-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 6px;
+  border: 1.8px solid #d9ba6c;
+  background-color: #103224;
+  color: #f6efe0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: inherit;
+  font-size: clamp(13.5px, 1.18cqw, 15.5px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+.tutorial-overlay[data-device="mobile"] .tut-topic-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: clamp(13px, 3.6cqw, 15px);
+}
+
+.tut-topic-btn:hover {
+  background-color: #e4c46a;
+  border-color: #f4da8b;
+  color: #081c13;
+}
+
+.tut-topic-btn:active {
+  transform: translateY(1px);
+}
+
+.tut-topic-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #e4c46a;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.tut-topic-btn:hover .tut-topic-arrow {
+  color: #081c13;
+  transform: translateX(2px);
+}
+
+.tut-topic-arrow svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tut-title::selection,
@@ -421,9 +469,13 @@
   background-color: #f0d484;
 }
 
-/* Equal 2-button split on PLAY closing ("もう一度見る" / "PLAY") */
-.tut-actions.is-equal .tut-btn {
-  flex: 1 1 0%;
+/* Selector step hides "次へ" so only "戻る" remains in footer */
+.tut-actions.is-selector-only {
+  justify-content: flex-start;
+}
+
+.tut-btn[hidden] {
+  display: none;
 }
 
 /* ==========================================================================
