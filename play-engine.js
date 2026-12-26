@@ -658,15 +658,31 @@
     let activeCutinCleanup = null;
 
     // -----------------------------------------------------------------------
-    // visualViewport sync (for native mobile browsers & keyboard handling)
+    // Mobile Viewport & Keyboard Layout Lock (Full 5-Stage Fix Architecture)
+    // - --stage-h: strictly locked to non-keyboard full height (NEVER shrinks
+    //   even during keyboard slide-in/out animation or <110px toolbar changes!)
+    // - --vvh: live visualViewport height (used ONLY for #cutin-overlay & desktop)
+    // - --vvt: visualViewport.offsetTop pan cancellation via GPU translate3d
+    // - --q-kb-pad: dynamic bottom padding inside #quiz-q-scroll when KB is open
+    // - No window.scrollTo(0, 0) inside visualViewport loop (avoids iOS conflict)
+    // - Single rAF per frame, Math.round >=1px diff guard, 450ms focus/blur settle,
+    //   and iOS Safari post-blur lingering offsetTop === 0 recovery guard
     // -----------------------------------------------------------------------
-    let mobileBaseViewportH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    let mobileStageLockH = Math.max(
+      window.innerHeight,
+      window.visualViewport ? window.visualViewport.height : window.innerHeight
+    );
+    let mobileBaseViewportW = window.innerWidth;
+    let mobileBlurTimer = null;
     let mobileVvRafId = null;
     let mobileBurstUntil = 0;
-    let mobileBlurTimer = null;
+    let lastAppliedStageH = -1;
+    let lastAppliedVvh = -1;
+    let lastAppliedT = -1;
+    let lastAppliedKbPad = -1;
 
-    function isNativeMobileViewport() {
-      return mode === 'mobile' && window.innerWidth <= 520;
+    function isMobileQuizViewport() {
+      return mode === 'mobile' && window.innerWidth < 640;
     }
 
     function updateQuestionScrollFade() {
@@ -682,36 +698,77 @@
       const vv = window.visualViewport;
       const h = vv ? vv.height : window.innerHeight;
       let t = vv ? vv.offsetTop : 0;
-      const isNativeMob = isNativeMobileViewport();
+      const curW = window.innerWidth;
+      const isMobile = isMobileQuizViewport();
       const inputEl = $('quiz-input');
       const isInputFocused = !!(inputEl && document.activeElement === inputEl);
 
-      if (isNativeMob && !isInputFocused && h > mobileBaseViewportH) {
-        mobileBaseViewportH = h;
-      } else if (!isNativeMob) {
-        mobileBaseViewportH = h;
+      // Recapture locked stage height ONLY on orientation / width change,
+      // or upward growth when keyboard is closed and input is NOT focused (e.g. Safari URL bar collapse).
+      // NEVER shrink --stage-h during focus, keyboard slide-in, typing, or slide-out!
+      if (Math.abs(curW - mobileBaseViewportW) > 20) {
+        mobileBaseViewportW = curW;
+        mobileStageLockH = Math.max(window.innerHeight, h);
+      } else if (isMobile && !isInputFocused && h > mobileStageLockH) {
+        mobileStageLockH = h;
+      } else if (!isMobile) {
+        mobileStageLockH = h;
       }
 
-      const keyboardOpen = isNativeMob && (
-        (mobileBaseViewportH - h > 110) ||
+      // Trigger keyboardOpen strictly on actual >110px visual viewport shrink (NEVER on focus alone)
+      const keyboardOpen = isMobile && (
+        (mobileStageLockH - h > 110) ||
         (window.innerHeight - h > 110)
       );
 
+      // iOS Safari post-close lingering offsetTop > 0 recovery guard
       if (!keyboardOpen && !isInputFocused && Math.abs(h - window.innerHeight) < 2) {
         t = 0;
       }
 
-      if (isNativeMob && (window.scrollY !== 0 || window.scrollX !== 0)) {
-        window.scrollTo(0, 0);
+      const rootStyle = document.documentElement.style;
+      const nextStageH = Math.round(isMobile ? mobileStageLockH : h);
+      const nextVvh = Math.round(h);
+      const nextT = Math.round(isMobile ? t : 0);
+
+      let stageGeometryChanged = false;
+      if (Math.abs(nextStageH - lastAppliedStageH) >= 1) {
+        rootStyle.setProperty('--stage-h', `${nextStageH}px`);
+        lastAppliedStageH = nextStageH;
+        stageGeometryChanged = true;
+      }
+      if (Math.abs(nextVvh - lastAppliedVvh) >= 1) {
+        rootStyle.setProperty('--vvh', `${nextVvh}px`);
+        lastAppliedVvh = nextVvh;
+      }
+      if (Math.abs(nextT - lastAppliedT) >= 1) {
+        rootStyle.setProperty('--vvt', `${nextT}px`);
+        lastAppliedT = nextT;
       }
 
-      const rootStyle = document.documentElement.style;
-      rootStyle.setProperty('--vvh', `${Math.round(h)}px`);
-      rootStyle.setProperty('--vvt', `${Math.round(t)}px`);
+      document.body.classList.toggle('quiz-compact', !isMobile && h < 540);
       document.body.classList.toggle('quiz-kb-open', keyboardOpen);
 
+      // Dynamic internal bottom scroll padding (--q-kb-pad) inside #quiz-q-scroll when KB covers lower card
+      let nextKbPad = 0;
+      if (keyboardOpen) {
+        const qScrollEl = $('quiz-q-scroll');
+        if (qScrollEl) {
+          const rect = qScrollEl.getBoundingClientRect();
+          const visibleBottom = (vv ? vv.offsetTop : 0) + h;
+          const overlap = Math.max(0, Math.round(rect.bottom - visibleBottom + 18));
+          nextKbPad = Math.min(overlap, Math.round(rect.height * 0.85));
+        }
+      }
+      if (Math.abs(nextKbPad - lastAppliedKbPad) >= 1) {
+        rootStyle.setProperty('--q-kb-pad', `${nextKbPad}px`);
+        lastAppliedKbPad = nextKbPad;
+      }
+
       updateQuestionScrollFade();
-      cardPhysics.renderCurrentPose();
+      if (stageGeometryChanged) {
+        cardPhysics.renderCurrentPose();
+      }
 
       if (performance.now() < mobileBurstUntil) {
         mobileVvRafId = requestAnimationFrame(applyVisualViewport);
@@ -728,9 +785,35 @@
       syncVisualViewport();
     }
 
-    window.addEventListener('resize', syncVisualViewport);
+    function refreshMobileQuizViewportLock() {
+      document.documentElement.classList.add('quiz-active-lock');
+      document.body.classList.add('quiz-active');
+      mobileBaseViewportW = window.innerWidth;
+      mobileStageLockH = Math.max(
+        window.innerHeight,
+        window.visualViewport ? window.visualViewport.height : window.innerHeight
+      );
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      syncVisualViewport();
+    }
+
+    function exitMobileQuizViewportLock() {
+      document.documentElement.classList.remove('quiz-active-lock');
+      document.body.classList.remove('quiz-active', 'quiz-kb-open');
+      if (isMobileQuizViewport()) {
+        scheduleMobileViewportSettle();
+      }
+    }
+
+    syncVisualViewport();
+    window.addEventListener('resize', syncVisualViewport, { passive: true });
     window.addEventListener('orientationchange', () => {
-      mobileBaseViewportH = window.innerHeight;
+      const inp = $('quiz-input');
+      if (inp && document.activeElement === inp) inp.blur();
+      mobileBaseViewportW = window.innerWidth;
+      mobileStageLockH = window.innerHeight;
       scheduleMobileViewportSettle();
     });
     if (window.visualViewport) {
@@ -1517,6 +1600,7 @@
       applyPlayModeUI();
       updateTimerDisplay();
       renderHearts();
+      refreshMobileQuizViewportLock();
       loadQuestion(initialDelayMs, { deferFlip });
     }
 
@@ -1566,6 +1650,7 @@
       }
       applyPlayModeUI();
       updateTimerDisplay();
+      refreshMobileQuizViewportLock();
       loadQuestion(initialDelayMs, { deferFlip });
     }
 
@@ -1675,6 +1760,7 @@
         input.blur();
         input.disabled = true;
       }
+      exitMobileQuizViewportLock();
       if (passBtn) passBtn.disabled = true;
 
       session.active = false;
@@ -1848,6 +1934,11 @@
       if (!session.active || session.isTransitioning || session.isPaused) return;
       const dlg = $('pause-modal');
       if (!dlg || dlg.open) return;
+      if (isMobileQuizViewport()) {
+        const inp = $('quiz-input');
+        if (inp) inp.blur();
+        scheduleMobileViewportSettle();
+      }
       session.isPaused = true;
       pauseQuestionReading();
       if (window.SCPBgm) window.SCPBgm.setDucked(true);
@@ -1884,6 +1975,7 @@
             const passBtn = $('btn-pass-question');
             if (inp) { inp.blur(); inp.disabled = true; }
             if (passBtn) passBtn.disabled = true;
+            exitMobileQuizViewportLock();
             if (resultTransition) {
               resultTransition.transitionFadeToHome({
                 onComplete: () => {
@@ -1954,7 +2046,7 @@
         }, { passive: true });
       }
 
-      // Lock scroll & zoom on Play screen: ONLY #quiz-q-scroll may scroll; pinch/ctrl zoom disabled everywhere
+      // Lock scroll & zoom completely: ONLY #quiz-q-scroll may scroll; pinch/double-tap/ctrl zoom disabled
       document.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
@@ -1965,12 +2057,19 @@
         }
       }, { passive: false });
 
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
       document.addEventListener('touchmove', (e) => {
         if (e.touches && e.touches.length > 1) {
           e.preventDefault();
           return;
         }
-        if (!e.target || !e.target.closest('#quiz-q-scroll')) {
+        const scrollBox = e.target && e.target.closest('#quiz-q-scroll');
+        if (!scrollBox || scrollBox.scrollHeight <= scrollBox.clientHeight + 1) {
           e.preventDefault();
         }
       }, { passive: false });
@@ -2002,11 +2101,13 @@
             clearTimeout(mobileBlurTimer);
             mobileBlurTimer = null;
           }
-          if (isNativeMobileViewport()) scheduleMobileViewportSettle();
+          if (isMobileQuizViewport()) {
+            scheduleMobileViewportSettle();
+          }
         });
 
         input.addEventListener('blur', () => {
-          if (isNativeMobileViewport()) {
+          if (isMobileQuizViewport()) {
             if (mobileBlurTimer) clearTimeout(mobileBlurTimer);
             mobileBlurTimer = setTimeout(() => {
               mobileBlurTimer = null;

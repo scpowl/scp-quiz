@@ -26,8 +26,10 @@
   --pass-red-bot: #6d1220;
   --caption-gold: #aeb08c;
   --error-coral: #fda4af;
+  --stage-h: 100lvh;
   --vvh: 100dvh;
   --vvt: 0px;
+  --q-kb-pad: 0px;
 }
 
 *,
@@ -37,11 +39,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body {
+html {
   margin: 0;
   padding: 0;
   height: 100%;
+  background: #04130c;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   background: #04130c;
   color: #f4efe4;
   font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -49,6 +64,20 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
+}
+
+/* Stage 4 (scp_quiz7_safari_fixed.html): physical document scroll lock during quiz on mobile */
+@media (max-width: 639px) {
+  html.quiz-active-lock,
+  body.quiz-active {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 /* Visually hidden accessible label */
@@ -65,11 +94,11 @@ body {
 }
 
 /* ==========================================================================
-   PRODUCTION FULLSCREEN APPLICATION SHELL (No simulator bar, no fake bezel)
+   PRODUCTION FULLSCREEN APPLICATION SHELL (scp_quiz29.html fixed-viewport model)
    ========================================================================== */
 .app-page {
-  height: 100dvh;
-  min-height: 100dvh;
+  height: var(--vvh, 100dvh);
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: #020b07;
@@ -97,37 +126,74 @@ a {
   position: relative;
 }
 
-/* PC 16:9 Production Shell: edge-to-edge on 16:9 screens, clean theater letterbox on ultrawide/tall windows */
+/* PC 16:9 Production Shell */
 .pc-shell {
   position: relative;
-  width: min(100vw, calc(100dvh * (16 / 9)));
-  height: min(100dvh, calc(100vw * (9 / 16)));
+  width: min(100vw, calc(var(--vvh, 100dvh) * (16 / 9)));
+  height: min(var(--vvh, 100dvh), calc(100vw * (9 / 16)));
   overflow: hidden;
   background: var(--felt-base);
 }
 
-/* Mobile 9:16 Production Shell: frameless full-height on desktop, edge-to-edge native on phones */
+/* Mobile 9:16 Production Shell: frameless on desktop, scp_quiz29.html fixed-viewport + offsetTop lock on mobile */
 .mobile-shell {
   position: relative;
-  height: 100dvh;
-  width: min(100vw, calc(100dvh * (9 / 16)));
+  height: var(--vvh, 100dvh);
+  width: min(100vw, calc(var(--vvh, 100dvh) * (9 / 16)));
   overflow: hidden;
   background: var(--felt-base);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 639px) {
   .app-page[data-device="mobile"] {
-    height: var(--vvh, 100dvh);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: 100%;
+    height: var(--stage-h, 100lvh);
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    transition: none !important;
+    transform: translate3d(0, var(--vvt, 0px), 0);
+    will-change: transform;
   }
   .app-page[data-device="mobile"] .app-viewport {
     flex: 0 0 auto;
     width: 100%;
-    height: var(--vvh, 100dvh);
-    transform: translate3d(0, var(--vvt, 0px), 0);
+    height: 100%;
+    display: block;
+    transition: none !important;
   }
   .app-page[data-device="mobile"] .mobile-shell {
     width: 100%;
     height: 100%;
+    transition: none !important;
+  }
+  .app-page[data-device="mobile"] .play-stage,
+  .app-page[data-device="mobile"] .table-frame-overlay {
+    transition: none !important;
+  }
+  /* Stage 4: Static 100lvh outermost backdrop (zero resize on Safari URL bar / keyboard) */
+  .play-stage[data-play-mode="mobile"] .felt-backdrop,
+  .play-stage[data-play-mode="mobile"] .felt-lighting {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    height: 100lvh;
+    min-height: 100%;
+    transition: none !important;
+  }
+  /* Stage 3: Cut-in overlay tracks live visualViewport (--vvh) so banners stay centered above keyboard */
+  .play-stage[data-play-mode="mobile"] #cutin-overlay {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    height: var(--vvh, 100%);
   }
 }
 
@@ -1020,7 +1086,7 @@ a {
   height: 7.9cqb;
   min-height: 40px;
   padding: 0 2.0cqi;
-  font-size: clamp(14px, 1.55cqi, 30px);
+  font-size: max(16px, clamp(16px, 1.55cqi, 30px));
 }
 
 .play-stage[data-play-mode="pc"] .btn-send {
@@ -1050,15 +1116,21 @@ a {
 }
 
 /* ==========================================================================
-   MOBILE MODE LAYOUT (9:16 — Strictly Matched to 1125×2000 Reference Images)
+   MOBILE MODE LAYOUT (9:16 — scp_quiz29.html Flex-Flow Architecture)
+   - Zero cqb vertical scaling: UI never stretches or squishes on viewport changes
+   - HUD -> Input Bar -> Answer Slots -> Flex Card Stage -> Flex Pass Action Row
+   - Full Play screen stays locked at mobileBaseViewportH underneath soft keyboard
    ========================================================================== */
 .play-stage[data-play-mode="mobile"] .play-ui-layer {
-  padding: max(2.65cqb, env(safe-area-inset-top, 0px)) 4.4cqi max(2.4cqb, env(safe-area-inset-bottom, 0px));
+  padding: max(12px, env(safe-area-inset-top, 0px)) 4.4cqi max(14px, env(safe-area-inset-bottom, 0px));
   justify-content: flex-start;
+  gap: clamp(6px, 2.0cqi, 10px);
+  overflow: hidden;
 }
 
 .play-stage[data-play-mode="mobile"] .hud-bar {
-  margin-bottom: 2.85cqb;
+  margin-bottom: clamp(4px, 1.4cqi, 10px);
+  flex-shrink: 0;
 }
 
 .play-stage[data-play-mode="mobile"] .hud-left {
@@ -1116,9 +1188,10 @@ a {
   height: clamp(16px, 5.1cqi, 28px);
 }
 
-/* Mobile Input Form sits AT THE TOP (order: HUD -> Input -> Caption -> Answer Slots -> Card) */
+/* Mobile Input Form sits AT THE TOP (order: HUD -> Input -> Caption -> Answer Slots -> Card -> Actions) */
 .play-stage[data-play-mode="mobile"] .quiz-form {
   width: 98%;
+  flex-shrink: 0;
 }
 
 .play-stage[data-play-mode="mobile"] .quiz-input-row {
@@ -1126,22 +1199,22 @@ a {
 }
 
 .play-stage[data-play-mode="mobile"] .quiz-input {
-  height: 6.35cqb;
+  height: clamp(44px, 11.8cqi, 50px);
   min-height: 44px;
   padding: 0 4.6cqi;
-  font-size: max(16px, 4.1cqi); /* >=16px prevents iOS Safari auto-zoom */
+  font-size: max(16px, 4.1cqi) !important; /* >=16px prevents iOS Safari auto-zoom */
 }
 
 .play-stage[data-play-mode="mobile"] .btn-send {
-  width: 12.2cqi;
-  height: 12.2cqi;
+  width: clamp(44px, 11.8cqi, 50px);
+  height: clamp(44px, 11.8cqi, 50px);
   min-width: 44px;
   min-height: 44px;
 }
 
 .play-stage[data-play-mode="mobile"] .quiz-caption-slot {
-  margin-top: 1.0cqb;
-  min-height: 2.2cqb;
+  margin-top: clamp(4px, 1.3cqi, 7px);
+  min-height: 18px;
 }
 
 .play-stage[data-play-mode="mobile"] .quiz-input-caption,
@@ -1151,10 +1224,11 @@ a {
 
 /* Mobile Answer Slots ABOVE portrait card */
 .play-stage[data-play-mode="mobile"] .answer-slots-row {
-  margin-top: 1.65cqb;
-  margin-bottom: 2.15cqb;
+  margin-top: 2px;
+  margin-bottom: 2px;
   gap: 1.4cqi;
   font-size: clamp(13px, 4.05cqi, 22px);
+  flex-shrink: 0;
 }
 
 .play-stage[data-play-mode="mobile"] .answer-slots-circles {
@@ -1167,11 +1241,25 @@ a {
   font-size: clamp(10px, 2.85cqi, 15px);
 }
 
-/* Mobile Portrait Card Slot: x=138..985 (75.4% w), y=537..1638 (55.1% h) */
+/* Mobile Portrait Card Flex Wrapper (top-anchored like scp_quiz29.html so question stays readable above keyboard) */
+.play-stage[data-play-mode="mobile"] .card-stage-area {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: clamp(8px, 2.6cqi, 16px);
+  padding-bottom: 4px;
+  overflow: visible;
+}
+
+/* Mobile Portrait Card Slot: maintains crisp 844/1098 card proportions inside flex area */
 .play-stage[data-play-mode="mobile"] .card-slot {
-  width: 75.4cqi;
+  height: min(100%, calc(82cqi * (1098 / 844)));
+  width: auto;
+  max-width: 82cqi;
   aspect-ratio: 844 / 1098;
-  max-height: 55.2cqb;
   border-radius: 2.7cqi;
   perspective: 1200px;
 }
@@ -1185,10 +1273,33 @@ a {
   line-height: 1.62;
 }
 
+/* While soft keyboard covers lower portion of Play screen, keep question text top-aligned & scrollable above keyboard */
+body.quiz-kb-open .play-stage[data-play-mode="mobile"] .card-question-text {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+body.quiz-kb-open .play-stage[data-play-mode="mobile"] .card-q-scroll {
+  padding-bottom: max(14px, var(--q-kb-pad, 0px));
+}
+
+/* Bottom-Right Pass Action Row in normal flex flow (matching scp_quiz29.html .quiz-actions-row) */
+.play-stage[data-play-mode="mobile"] .play-actions-row {
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 1.1cqi;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
 .play-stage[data-play-mode="mobile"] .btn-pass {
-  right: 5.5cqi;
-  bottom: max(3.3cqb, calc(env(safe-area-inset-bottom, 0px) + 12px));
-  height: 3.9cqb;
+  position: relative;
+  right: auto;
+  bottom: auto;
+  height: clamp(34px, 9.2cqi, 40px);
   min-height: 34px;
   padding: 0 3.8cqi;
   font-size: clamp(12px, 3.5cqi, 18px);
