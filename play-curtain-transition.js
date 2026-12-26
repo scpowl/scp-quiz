@@ -57,74 +57,6 @@
     return 0;
   }
 
-  // Procedural velvet swoosh & royal chime SFX (respects soundEnabled)
-  let sfxCtx = null;
-  function isSoundEnabled() {
-    try {
-      const raw = window.localStorage.getItem(SETTINGS_KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        if (p && typeof p === 'object') return p.soundEnabled !== false;
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function playCurtainSfx(kind) {
-    if (!isSoundEnabled()) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    try {
-      if (!sfxCtx) sfxCtx = new AC();
-      if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
-      const now = sfxCtx.currentTime;
-
-      if (kind === 'close' || kind === 'open') {
-        const dur = kind === 'close' ? 0.55 : 0.65;
-        const bufSize = Math.floor(sfxCtx.sampleRate * dur);
-        const buf = sfxCtx.createBuffer(1, bufSize, sfxCtx.sampleRate);
-        const data = buf.getChannelData(0);
-        let b0 = 0, b1 = 0;
-        for (let i = 0; i < bufSize; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.96 * b0 + white * 0.04;
-          b1 = 0.85 * b1 + b0 * 0.15;
-          data[i] = b1 * 2.2;
-        }
-        const src = sfxCtx.createBufferSource();
-        src.buffer = buf;
-        const flt = sfxCtx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.setValueAtTime(kind === 'close' ? 320 : 240, now);
-        flt.frequency.exponentialRampToValueAtTime(kind === 'close' ? 160 : 480, now + dur);
-        flt.Q.value = 1.2;
-        const g = sfxCtx.createGain();
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.09, now + dur * 0.35);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-        src.connect(flt);
-        flt.connect(g);
-        g.connect(sfxCtx.destination);
-        src.start(now);
-        src.stop(now + dur + 0.02);
-      } else if (kind === 'shut') {
-        [587.33, 880, 1174.66].forEach((freq, idx) => {
-          const osc = sfxCtx.createOscillator();
-          const g = sfxCtx.createGain();
-          osc.type = idx === 0 ? 'triangle' : 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.035);
-          g.gain.setValueAtTime(0.0001, now + idx * 0.035);
-          g.gain.linearRampToValueAtTime(idx === 0 ? 0.065 : 0.04, now + idx * 0.035 + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.035 + 0.45);
-          osc.connect(g);
-          g.connect(sfxCtx.destination);
-          osc.start(now + idx * 0.035);
-          osc.stop(now + idx * 0.035 + 0.48);
-        });
-      }
-    } catch (_) {}
-  }
-
   // Exact Royal Gold "Crown x Q" Baroque Emblem SVG (Frame 06: 1.50s)
   function createCrownQEmblemSVG() {
     const rays = [];
@@ -929,12 +861,10 @@
         return true;
       }
 
-      let shutSfxFired = false;
       let domSwapped = false;
       let openFired = false;
       let t0 = 0;
 
-      playCurtainSfx('close');
       safeCall(onCurtainCloseStart);
       this.renderFrameAt(0);
 
@@ -945,11 +875,6 @@
         const elapsedMs = now - t0;
         const tSec = clamp(elapsedMs / 1000, 0, 3.0);
 
-        if (!shutSfxFired && elapsedMs >= SHUT_MS) {
-          shutSfxFired = true;
-          playCurtainSfx('shut');
-        }
-
         if (!domSwapped && elapsedMs >= DOM_SWAP_MS) {
           domSwapped = true;
           safeCall(onCurtainClosed);
@@ -957,7 +882,6 @@
 
         if (!openFired && elapsedMs >= OPEN_START_MS) {
           openFired = true;
-          playCurtainSfx('open');
           safeCall(onCurtainOpenStart);
         }
 
@@ -1020,7 +944,6 @@
       let logoFired = false;
       let t0 = 0;
 
-      playCurtainSfx('open');
       this.renderFrameAt(1.70);
       this.emblemEl.style.opacity = '0';
 

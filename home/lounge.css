@@ -509,13 +509,13 @@
   transition: background-color 200ms ease, opacity 200ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
 }
 
-body.is-embed .lounge-play-btn:disabled {
+.lounge-play-btn:disabled {
   opacity: 0.56;
   cursor: not-allowed;
   pointer-events: none;
 }
 
-body.is-embed .lounge-play-btn.is-ready:not(:disabled) {
+.lounge-play-btn.is-ready:not(:disabled) {
   opacity: 1;
   cursor: pointer;
   pointer-events: auto;
@@ -526,7 +526,7 @@ body.is-embed .lounge-play-btn.is-ready:not(:disabled) {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  body.is-embed .lounge-play-btn.is-ready:not(:disabled):hover {
+  .lounge-play-btn.is-ready:not(:disabled):hover {
     filter: brightness(1.16);
     transform: translateY(-1px);
     box-shadow:
@@ -535,11 +535,11 @@ body.is-embed .lounge-play-btn.is-ready:not(:disabled) {
   }
 }
 
-body.is-embed .lounge-play-btn.is-ready:not(:disabled):active {
+.lounge-play-btn.is-ready:not(:disabled):active {
   transform: scale(0.965);
 }
 
-body.is-embed .lounge-play-btn.is-ready:not(:disabled):focus-visible {
+.lounge-play-btn.is-ready:not(:disabled):focus-visible {
   outline: 3px solid #f2d88d;
   outline-offset: 2px;
 }

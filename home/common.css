@@ -579,26 +579,26 @@ canvas {
   letter-spacing: 0.06em;
   box-shadow: 3px 4px 8px rgba(9, 20, 42, 0.24);
   cursor: default;
-  pointer-events: none; /* Disabled per user spec while keeping exact visual look */
+  pointer-events: none;
   transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
 }
 
-body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled) {
+.stage-card:not(.is-locked) .btn-play:not(:disabled) {
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
 }
 @media (hover: hover) and (pointer: fine) {
-  body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):hover {
+  .stage-card:not(.is-locked) .btn-play:not(:disabled):hover {
     filter: brightness(1.16);
     box-shadow: 0 6px 16px rgba(9, 20, 42, 0.38);
     transform: translateY(-1px);
   }
 }
-body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):active {
+.stage-card:not(.is-locked) .btn-play:not(:disabled):active {
   transform: scale(0.965);
 }
-body.is-embed .stage-card:not(.is-locked) .btn-play:not(:disabled):focus-visible {
+.stage-card:not(.is-locked) .btn-play:not(:disabled):focus-visible {
   outline: 3px solid #f2d88d;
   outline-offset: 2px;
 }

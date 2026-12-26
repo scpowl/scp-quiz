@@ -40,52 +40,6 @@
     return { soundEnabled: true, calmPlayMusic: false, oneCharHint: false, hardcore: false };
   }
 
-  let sharedAudioCtx = null;
-  function playSynthSfx(kind, soundEnabled) {
-    if (!soundEnabled) return;
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return;
-    try {
-      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtor();
-      if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
-      const now = sharedAudioCtx.currentTime;
-      const playTone = (freq, startOffset, dur, gainPeak, type = 'sine') => {
-        const osc = sharedAudioCtx.createOscillator();
-        const gain = sharedAudioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now + startOffset);
-        gain.gain.setValueAtTime(0.0001, now + startOffset);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
-        osc.connect(gain);
-        gain.connect(sharedAudioCtx.destination);
-        osc.start(now + startOffset);
-        osc.stop(now + startOffset + dur + 0.02);
-      };
-
-      if (kind === 'correct') {
-        playTone(659.25, 0, 0.14, 0.08, 'triangle');
-        playTone(880.0, 0.08, 0.22, 0.09, 'triangle');
-      } else if (kind === 'wrong') {
-        playTone(220.0, 0, 0.16, 0.08, 'sawtooth');
-        playTone(164.81, 0.10, 0.22, 0.07, 'sawtooth');
-      } else if (kind === 'flip') {
-        playTone(420.0, 0, 0.055, 0.035, 'sine');
-      } else if (kind === 'finish') {
-        playTone(523.25, 0, 0.14, 0.07, 'triangle');
-        playTone(659.25, 0.09, 0.14, 0.07, 'triangle');
-        playTone(783.99, 0.18, 0.28, 0.08, 'triangle');
-      } else if (kind === 'alarm') {
-        playTone(440.0, 0.0, 0.20, 0.055, 'sawtooth');
-        playTone(349.23, 0.22, 0.24, 0.05, 'sawtooth');
-        playTone(440.0, 0.56, 0.20, 0.055, 'sawtooth');
-        playTone(349.23, 0.78, 0.24, 0.05, 'sawtooth');
-      }
-    } catch (_) {
-      // Ignore Web Audio restriction errors
-    }
-  }
-
   // Typewriter reveal timing (synced with play-common.css .tw-char)
   const TYPEWRITER_STAGGER_MS = 52;
   const TYPEWRITER_CHAR_ANIM_MS = 85;
@@ -1311,7 +1265,6 @@
       }
       renderHearts();
       updateProgressHUD();
-      playSynthSfx('wrong', gameSettings.soundEnabled);
 
       triggerCutin({
         isCorrect: false,
@@ -1490,7 +1443,6 @@
         session.flipDelayId = null;
         if (!session.active) return;
 
-        playSynthSfx('flip', gameSettings.soundEnabled);
         cardPhysics.flipToFront(() => {
           session.isFlipping = false;
           if (!session.active) return;
@@ -1714,7 +1666,6 @@
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
-        playSynthSfx('correct', gameSettings.soundEnabled);
 
         triggerCutin({
           isCorrect: true,
@@ -1739,7 +1690,6 @@
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
-        playSynthSfx('wrong', gameSettings.soundEnabled);
 
         triggerCutin({
           isCorrect: false,
@@ -1924,7 +1874,6 @@
       };
 
       if (window.PlayCutins && typeof window.PlayCutins.playFinishCutin === 'function') {
-        playSynthSfx('finish', gameSettings.soundEnabled);
         window.PlayCutins.playFinishCutin(launchResultTransition);
       } else {
         launchResultTransition();
@@ -2537,7 +2486,6 @@
       };
 
       if (withFinishCutin && window.PlayCutins && typeof window.PlayCutins.playFinishCutin === 'function') {
-        playSynthSfx('finish', gameSettings.soundEnabled);
         window.PlayCutins.playFinishCutin(beginFadeToUnlockHome);
       } else {
         beginFadeToUnlockHome();

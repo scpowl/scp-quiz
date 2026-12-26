@@ -67,58 +67,6 @@
     }
   }
 
-  // Optional procedural Web Audio SFX (zero external audio files needed; respects sound ON/OFF)
-  let sfxCtx = null;
-  function playUnlockSfx(kind) {
-    if (!isSoundEnabled()) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    try {
-      if (!sfxCtx) sfxCtx = new AC();
-      if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
-      const now = sfxCtx.currentTime;
-      const tone = (freq, endFreq, startOff, dur, gainPeak, type) => {
-        const osc = sfxCtx.createOscillator();
-        const g = sfxCtx.createGain();
-        osc.type = type || 'sine';
-        osc.frequency.setValueAtTime(freq, now + startOff);
-        if (endFreq && endFreq !== freq) {
-          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + startOff + dur);
-        }
-        g.gain.setValueAtTime(0.0001, now + startOff);
-        g.gain.exponentialRampToValueAtTime(gainPeak, now + startOff + Math.min(0.03, dur * 0.25));
-        g.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
-        osc.connect(g);
-        g.connect(sfxCtx.destination);
-        osc.start(now + startOff);
-        osc.stop(now + startOff + dur + 0.03);
-      };
-
-      if (kind === 'alarm') {
-        tone(440, 392, 0.0, 0.22, 0.05, 'sawtooth');
-        tone(440, 392, 0.34, 0.22, 0.05, 'sawtooth');
-      } else if (kind === 'magic') {
-        tone(220, 440, 0.0, 0.45, 0.045, 'triangle');
-        tone(330, 660, 0.12, 0.45, 0.035, 'sine');
-      } else if (kind === 'charge') {
-        tone(140, 520, 0.0, 0.9, 0.055, 'sawtooth');
-        tone(280, 880, 0.1, 0.8, 0.035, 'triangle');
-      } else if (kind === 'burst') {
-        tone(180, 42, 0.0, 0.55, 0.11, 'sawtooth');
-        tone(880, 120, 0.0, 0.32, 0.06, 'square');
-      } else if (kind === 'cutin') {
-        tone(293.66, 293.66, 0.0, 0.55, 0.06, 'sawtooth');
-        tone(349.23, 349.23, 0.04, 0.55, 0.055, 'triangle');
-        tone(440.0, 440.0, 0.08, 0.65, 0.06, 'triangle');
-      } else if (kind === 'suction') {
-        tone(680, 130, 0.0, 0.42, 0.055, 'sine');
-      } else if (kind === 'slam') {
-        tone(145, 34, 0.0, 0.48, 0.12, 'sawtooth');
-        tone(523.25, 1046.5, 0.04, 0.55, 0.065, 'triangle');
-      }
-    } catch (_) {}
-  }
-
   // =========================================================================
   // Procedural 2D Canvas Drawing Primitives
   // =========================================================================
@@ -688,13 +636,6 @@
       for (let k = lastPhaseIdx + 1; k <= idx; k++) {
         const ph = PHASES[k];
         lastPhaseIdx = k;
-        // Procedural SFX cues aligned with key phase shifts
-        if (ph.name === 'magic_circle_first_flames') playUnlockSfx('magic');
-        else if (ph.name === 'energy_orb_compression') playUnlockSfx('charge');
-        else if (ph.name === 'fire_pillar_lightning_burst') playUnlockSfx('burst');
-        else if (ph.name === 'joker_boss_cutin') playUnlockSfx('cutin');
-        else if (ph.name === 'vortex_suction_into_slot') playUnlockSfx('suction');
-        else if (ph.name === 'card_slam_impact_flash') playUnlockSfx('slam');
 
         if (typeof activePhaseCallback === 'function') {
           try { activePhaseCallback(ph.name, ph.t); } catch (_) {}
@@ -1312,7 +1253,6 @@
       const startTime = performance.now();
       const startOffset = skipPreRoll ? 0 : -PREROLL_DURATION;
 
-      if (!skipPreRoll) playUnlockSfx('alarm');
       if (window.SCPBgm) window.SCPBgm.play('warning', { restart: window.parent === window, fadeMs: 260 });
 
       const tick = (now) => {
