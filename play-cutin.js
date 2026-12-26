@@ -1162,8 +1162,10 @@
 
     function renderFrame(canvas, mode, t, reducedMotion = false) {
       const rect = canvas.getBoundingClientRect();
-      const vw = Math.max(1, Math.round(rect.width || window.innerWidth));
-      const vh = Math.max(1, Math.round(rect.height || window.innerHeight));
+      const stageEl = document.getElementById('play-stage');
+      const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
+      const vw = Math.max(1, Math.round(rect.width || (stageRect && stageRect.width) || window.innerWidth));
+      const vh = Math.max(1, Math.round(rect.height || (stageRect && stageRect.height) || window.innerHeight));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const pw = Math.round(vw * dpr);
       const ph = Math.round(vh * dpr);
@@ -1275,8 +1277,10 @@
     let viewH = 1;
     function resizeResultCanvas() {
       const rect = overlay.getBoundingClientRect();
-      viewW = Math.max(1, Math.round(rect.width || window.innerWidth));
-      viewH = Math.max(1, Math.round(rect.height || window.innerHeight));
+      const stageEl = document.getElementById('play-stage');
+      const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
+      viewW = Math.max(1, Math.round(rect.width || (stageRect && stageRect.width) || window.innerWidth));
+      viewH = Math.max(1, Math.round(rect.height || (stageRect && stageRect.height) || window.innerHeight));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.floor(viewW * dpr));
       canvas.height = Math.max(1, Math.floor(viewH * dpr));

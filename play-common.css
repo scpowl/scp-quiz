@@ -187,13 +187,22 @@ a {
     min-height: 100%;
     transition: none !important;
   }
-  /* Stage 3: Cut-in overlay tracks live visualViewport (--vvh) so banners stay centered above keyboard */
-  .play-stage[data-play-mode="mobile"] #cutin-overlay {
+  /* Cut-in & damage overlays strictly share the full locked --stage-h (behaves behind keyboard, never shrinks!) */
+  .play-stage[data-play-mode="mobile"] #cutin-overlay,
+  .play-stage[data-play-mode="mobile"] #cutin-result-overlay,
+  .play-stage[data-play-mode="mobile"] #damage-vignette {
     top: 0;
     left: 0;
     right: 0;
     bottom: auto;
-    height: var(--vvh, 100%);
+    height: var(--stage-h, 100lvh);
+    min-height: 100%;
+    transition: none !important;
+  }
+  .play-stage[data-play-mode="mobile"] #cutin-canvas,
+  .play-stage[data-play-mode="mobile"] #cutin-result-canvas {
+    height: 100%;
+    transition: none !important;
   }
 }
 

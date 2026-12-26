@@ -661,7 +661,7 @@
     // Mobile Viewport & Keyboard Layout Lock (Full 5-Stage Fix Architecture)
     // - --stage-h: strictly locked to non-keyboard full height (NEVER shrinks
     //   even during keyboard slide-in/out animation or <110px toolbar changes!)
-    // - --vvh: live visualViewport height (used ONLY for #cutin-overlay & desktop)
+    // - --vvh: live visualViewport height (desktop layout & keyboardOpen detection)
     // - --vvt: visualViewport.offsetTop pan cancellation via GPU translate3d
     // - --q-kb-pad: dynamic bottom padding inside #quiz-q-scroll when KB is open
     // - No window.scrollTo(0, 0) inside visualViewport loop (avoids iOS conflict)
@@ -1401,7 +1401,11 @@
       announceLiveStatus(isCorrect ? `正解。${sub}` : `${isPass ? 'パス' : '不正解'}。正解は${sub}`);
 
       overlay.classList.add('active');
-      overlay.focus({ preventScroll: true });
+      if (mode !== 'mobile') {
+        overlay.focus({ preventScroll: true });
+      } else if (isMobileQuizViewport()) {
+        scheduleMobileViewportSettle();
+      }
 
       let closed = false;
       let rafId = 0;
@@ -2575,8 +2579,11 @@
         return;
       }
       if (e.data.type === 'scp-switch-device') {
-        const targetPage = e.data.target === 'pc' ? 'pc.html' : 'mobile.html';
-        window.location.href = targetPage;
+        const nextUrl = new URL(window.location.href);
+        nextUrl.search = '';
+        nextUrl.hash = '';
+        nextUrl.searchParams.set('device', e.data.target === 'pc' ? 'pc' : 'mobile');
+        window.location.href = nextUrl.toString();
         return;
       }
       if (e.data.type === 'scp-start-tutorial') {
@@ -2719,5 +2726,9 @@
     }
   }
 
-  window.addEventListener('DOMContentLoaded', initPlayScreen);
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initPlayScreen, { once: true });
+  } else {
+    initPlayScreen();
+  }
 })();
