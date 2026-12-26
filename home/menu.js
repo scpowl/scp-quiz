@@ -15,25 +15,25 @@
     {
       key: 'maxStreak',
       label: 'MAX連勝',
-      icon: './assets/stats/svg/icon_max_streak.svg',
+      icon: './home/assets/stats/svg/icon_max_streak.svg',
       alt: 'MAX連勝アイコン'
     },
     {
       key: 'accuracy',
       label: '正解率',
-      icon: './assets/stats/svg/icon_accuracy.svg',
+      icon: './home/assets/stats/svg/icon_accuracy.svg',
       alt: '正解率アイコン'
     },
     {
       key: 'totalAnswers',
       label: '総回答数',
-      icon: './assets/stats/svg/icon_total_answers.svg',
+      icon: './home/assets/stats/svg/icon_total_answers.svg',
       alt: '総回答数アイコン'
     },
     {
       key: 'maxEndless',
       label: 'MAXエンドレス問題数',
-      icon: './assets/stats/svg/icon_max_endless.svg',
+      icon: './home/assets/stats/svg/icon_max_endless.svg',
       alt: 'MAXエンドレス問題数アイコン'
     }
   ];
@@ -956,7 +956,7 @@
             if (window.parent && window.parent !== window) {
               window.parent.postMessage({ type: 'scp-switch-device', target: deviceTarget }, '*');
             } else {
-              window.location.href = deviceTarget === 'pc' ? '../pc.html' : '../mobile.html';
+              window.location.href = deviceTarget === 'pc' ? './index.html?device=pc' : './index.html?device=mobile';
             }
           }, 220);
         }

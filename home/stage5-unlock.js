@@ -464,7 +464,7 @@
       <div class="s5x-cutin-layer" aria-hidden="true">
         <div class="s5x-joker-anchor" id="s5x-joker-anchor">
           <div class="s5x-joker-sprite-wrap" id="s5x-joker-sprite-wrap">
-            <img class="s5x-joker-img" src="./assets/joker-boss-cutin.webp" alt="" decoding="async" />
+            <img class="s5x-joker-img" src="./home/assets/joker-boss-cutin.webp" alt="" decoding="async" />
             <div class="s5x-joker-eyes" id="s5x-joker-eyes">
               <span class="s5x-joker-eye s5x-joker-eye--l"></span>
               <span class="s5x-joker-eye s5x-joker-eye--r"></span>
@@ -493,7 +493,7 @@
 
     // Preload Joker Boss cut-in sprite smoothly so zero pop-in at 05.8s
     const preloadImg = new Image();
-    preloadImg.src = './assets/joker-boss-cutin.webp';
+    preloadImg.src = './home/assets/joker-boss-cutin.webp';
 
     const homeRegions = [
       viewport.querySelector('.hud-top'),

@@ -743,8 +743,8 @@
       this.homeLayerEl.className = 'home-screen-layer';
       this.homeLayerEl.setAttribute('aria-hidden', 'true');
       const homeSrc = this.device === 'mobile'
-        ? './home/mobile.html'
-        : './home/pc.html';
+        ? './index.html?view=home&mode=mobile'
+        : './index.html?view=home&mode=pc';
       this.homeLayerEl.innerHTML = `<iframe id="home-screen-iframe" class="home-screen-iframe" src="${homeSrc}" title="ホーム画面"></iframe>`;
       this.containerEl.appendChild(this.homeLayerEl);
       this.homeIframe = this.homeLayerEl.querySelector('#home-screen-iframe');

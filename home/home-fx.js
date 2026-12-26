@@ -4,6 +4,25 @@
 (function (global) {
   'use strict';
 
+  // Disable pinch-zoom & Ctrl/Cmd zoom completely inside Home/Lounge/Menu document too
+  document.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+    document.addEventListener(evtName, (e) => e.preventDefault(), { passive: false });
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_', '0'].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+
   // 推定プレイ時間は「みんはや問題集」から事前算出済みの平文値を記載
   // (1問 = 答え平均文字数×5[秒] + 問題文平均表示時間[秒]、× 各ステージ問題数)
   const STAGES = [
@@ -11,7 +30,7 @@
       id: 1,
       badge: 'STAGE 1',
       title: 'ファースト・ハンド',
-      img: './assets/stage1-cards.webp',
+      img: './home/assets/stage1-cards.webp',
       alt: 'ステージ1：4枚のエース',
       vip: false,
       info: {
@@ -29,7 +48,7 @@
       id: 2,
       badge: 'STAGE 2',
       title: 'ジャック・カルテット',
-      img: './assets/stage2-cards.webp',
+      img: './home/assets/stage2-cards.webp',
       alt: 'ステージ2：4枚のジャック',
       vip: false,
       info: {
@@ -47,7 +66,7 @@
       id: 3,
       badge: 'STAGE 3',
       title: 'クイーン・ティータイム',
-      img: './assets/stage3-cards.webp',
+      img: './home/assets/stage3-cards.webp',
       alt: 'ステージ3：4枚のクイーン',
       vip: false,
       info: {
@@ -65,7 +84,7 @@
       id: 4,
       badge: 'STAGE 4',
       title: 'ロイヤル・フラッシュ',
-      img: './assets/stage4-cards.webp',
+      img: './home/assets/stage4-cards.webp',
       alt: 'ステージ4：4枚のキング',
       vip: false,
       info: {
@@ -83,7 +102,7 @@
       id: 5,
       badge: 'STAGE 5',
       title: 'オール・イン: ジョーカー',
-      img: './assets/stage5-cards.webp',
+      img: './home/assets/stage5-cards.webp',
       alt: 'ステージ5：2枚のジョーカー',
       vip: true,
       info: {
