@@ -8,16 +8,55 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+JP:wght@500;600;700;900&family=Playfair+Display:wght@800;900&family=Yuji+Boku&family=Yuji+Syuku&display=swap" rel="stylesheet">
+  <style id="scp-critical-boot-style">
+    html.scp-boot-sound-lock,
+    html.scp-boot-sound-lock body,
+    html.scp-boot-sound-lock .app-page,
+    html.scp-boot-sound-lock .pc-shell,
+    html.scp-boot-sound-lock .mobile-shell {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100%;
+      height: 100%;
+      background: #000000 !important;
+      overflow: hidden !important;
+    }
+    html.scp-boot-sound-lock #play-stage,
+    html.scp-boot-sound-lock #home-screen-layer,
+    html.scp-boot-sound-lock #result-transition-host,
+    html.scp-boot-sound-lock .intro-sound-screen,
+    html.scp-boot-result-lock #play-stage,
+    html.scp-boot-result-lock #home-screen-layer {
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    html.scp-boot-result-lock,
+    html.scp-boot-result-lock body,
+    html.scp-boot-result-lock .app-page,
+    html.scp-boot-result-lock .pc-shell,
+    html.scp-boot-result-lock .mobile-shell {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100%;
+      height: 100%;
+      background: #ffffff !important;
+      overflow: hidden !important;
+    }
+  </style>
   <script>
     (function () {
       'use strict';
       var params = new URLSearchParams(window.location.search);
       var view = params.get('view') === 'home' ? 'home' : 'app';
+      var isSharedResult = view === 'app' && params.get('result') === '1';
       var device;
       if (view === 'home') {
         device = params.get('mode') === 'mobile' ? 'mobile' : 'pc';
         document.title = 'SCP QUIZ ROYAL — ホーム';
       } else {
+        // Lock initial paint BEFORE body parses so Play screen can NEVER flash for even 1 frame
+        document.documentElement.classList.add(isSharedResult ? 'scp-boot-result-lock' : 'scp-boot-sound-lock');
         var forced = (params.get('device') || '').toLowerCase();
         if (forced === 'pc' || forced === 'mobile') {
           device = forced;
@@ -28,19 +67,30 @@
           device = isMobile ? 'mobile' : 'pc';
         }
       }
-      window.__SCP_APP_BOOT__ = { view: view, device: device };
+      window.__SCP_APP_BOOT__ = { view: view, device: device, isSharedResult: isSharedResult };
 
       var cssFiles = view === 'home'
         ? ['./home/common.css', './home/menu.css', './home/lounge.css', './home/stage5-unlock.css']
         : ['./play-common.css', './play-result-transition.css', './play-curtain-transition.css', './intro-flow.css', './tutorial.css'];
 
       var head = document.head;
+      var cssPromises = [];
       for (var i = 0; i < cssFiles.length; i++) {
-        var link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = cssFiles[i];
-        head.appendChild(link);
+        (function (href) {
+          cssPromises.push(new Promise(function (resolve) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            link.onload = resolve;
+            link.onerror = resolve;
+            head.appendChild(link);
+          }));
+        })(cssFiles[i]);
       }
+      window.__SCP_CSS_READY__ = Promise.race([
+        Promise.all(cssPromises),
+        new Promise(function (resolve) { setTimeout(resolve, 2000); })
+      ]);
     })();
   </script>
 </head>
@@ -59,7 +109,7 @@
 <div class="app-page" data-device="pc">
     <main class="app-viewport">
       <div class="pc-shell">
-        <section id="play-stage" class="play-stage" data-play-mode="pc" aria-label="SCP QUIZ ROYAL クイズプレイ画面">
+        <section id="play-stage" class="play-stage" data-play-mode="pc" style="visibility: hidden;" aria-label="SCP QUIZ ROYAL クイズプレイ画面">
           <!-- Layer 0-1: Seamless Emerald Casino Felt & Overhead Table Lighting -->
           <div class="felt-backdrop" aria-hidden="true"></div>
           <div class="felt-lighting" aria-hidden="true"></div>
@@ -266,7 +316,7 @@
 <div class="app-page" data-device="mobile">
     <main class="app-viewport">
       <div class="mobile-shell">
-        <section id="play-stage" class="play-stage" data-play-mode="mobile" aria-label="SCP QUIZ ROYAL クイズプレイ画面">
+        <section id="play-stage" class="play-stage" data-play-mode="mobile" style="visibility: hidden;" aria-label="SCP QUIZ ROYAL クイズプレイ画面">
           <!-- Layer 0-1: Seamless Emerald Casino Felt & Overhead Table Lighting -->
           <div class="felt-backdrop" aria-hidden="true"></div>
           <div class="felt-lighting" aria-hidden="true"></div>
@@ -1768,23 +1818,23 @@ body.is-production-home {
             './play-engine.js'
           ];
 
-      function loadNext(index) {
-        if (index >= scripts.length) {
-          if (boot.view === 'home') {
-            if (boot.device === 'mobile') bootHomeMobile();
-            else bootHomePc();
-          }
-          return;
+      // Parallel network fetch + guaranteed strict execution order (async = false)
+      var remaining = scripts.length;
+      function onScriptDone() {
+        remaining -= 1;
+        if (remaining <= 0 && boot.view === 'home') {
+          if (boot.device === 'mobile') bootHomeMobile();
+          else bootHomePc();
         }
+      }
+      for (var si = 0; si < scripts.length; si++) {
         var s = document.createElement('script');
-        s.src = scripts[index];
+        s.src = scripts[si];
         s.async = false;
-        s.onload = function () { loadNext(index + 1); };
-        s.onerror = function () { loadNext(index + 1); };
+        s.onload = onScriptDone;
+        s.onerror = onScriptDone;
         document.body.appendChild(s);
       }
-
-      loadNext(0);
     })();
   </script>
 </body>

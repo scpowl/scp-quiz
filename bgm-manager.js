@@ -25,6 +25,14 @@
     warning:     { file: 'warning3.mp3',          volume: 0.48, loop: true },
   });
 
+  const SFX_SPECS = Object.freeze({
+    correct:            { file: 'correct.mp3',            volume: 0.72 },
+    wrong:              { file: 'wrong.mp3',              volume: 0.72 },
+    stage5_flame:       { file: 'stage5-flame.mp3',       volume: 0.80 },
+    stage5_flame_burst: { file: 'stage5-flame-short.mp3', volume: 0.82 },
+    stage5_impact:      { file: 'stage5-impact.mp3',      volume: 0.90 },
+  });
+
   const PLAY_TRACK_KEYS = new Set(['play_normal', 'play_calm', 'play_hard', 'play_stage5']);
 
   function readBgmSettings() {
@@ -48,6 +56,10 @@
     return `./bgm/${encodeURIComponent(filename)}`;
   }
 
+  function resolveSfxUrl(filename) {
+    return `./sfx/${encodeURIComponent(filename)}`;
+  }
+
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
@@ -64,6 +76,7 @@
       this.lastPlayContext = null; // { kind: 'stage', stageId } | { kind: 'lounge', difficulty }
       this.fadingAudios = new Set();
       this.audioPool = new Map();
+      this.sfxPool = new Map();
       this.pendingUnlock = false;
       this.fadeRafs = new WeakMap();
       this.loopGapTimer = 0;
@@ -309,6 +322,11 @@
         this._pauseAllImmediate();
         return false;
       }
+      if (trackKey === 'warning') {
+        this.preloadSfx(['stage5_flame', 'stage5_flame_burst', 'stage5_impact']);
+      } else if (PLAY_TRACK_KEYS.has(trackKey)) {
+        this.preloadSfx(['correct', 'wrong']);
+      }
       return this._ensurePlaying(trackKey, opts);
     }
 
@@ -379,6 +397,36 @@
       }
     }
 
+    preloadSfx(keys = Object.keys(SFX_SPECS)) {
+      keys.forEach((k) => {
+        const spec = SFX_SPECS[k];
+        if (!spec || this.sfxPool.has(k)) return;
+        const audio = new Audio(resolveSfxUrl(spec.file));
+        audio.preload = 'auto';
+        this.sfxPool.set(k, audio);
+      });
+    }
+
+    playSfx(sfxKey) {
+      if (!this.enabled || document.hidden) return;
+      const spec = SFX_SPECS[sfxKey];
+      if (!spec) return;
+      try {
+        let audio = this.sfxPool.get(sfxKey);
+        if (!audio) {
+          audio = new Audio(resolveSfxUrl(spec.file));
+          audio.preload = 'auto';
+          this.sfxPool.set(sfxKey, audio);
+        }
+        audio.volume = spec.volume;
+        audio.currentTime = 0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {});
+        }
+      } catch (_) {}
+    }
+
     unlock() {
       if (!this.enabled || !this.desiredTrack || document.hidden) return;
       if (this.waitingLoopGap && this.loopGapTrack === this.desiredTrack) return;
@@ -427,6 +475,9 @@
       },
       stop(fadeMs) {
         try { window.parent.postMessage({ type: 'scp-bgm-stop', fadeMs }, '*'); } catch (_) {}
+      },
+      playSfx(sfxKey) {
+        try { window.parent.postMessage({ type: 'scp-sfx-play', key: sfxKey }, '*'); } catch (_) {}
       },
       unlock() {
         try { window.parent.postMessage({ type: 'scp-audio-unlock' }, '*'); } catch (_) {}

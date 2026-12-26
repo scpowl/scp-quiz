@@ -570,11 +570,12 @@
   }
 
   class PlayResultTransition {
-    constructor({ containerEl, playStageEl, device, onRequestRetry, onRequestHomeComplete }) {
+    constructor({ containerEl, playStageEl, device, onRequestRetry, onCurtainPlayComplete, onRequestHomeComplete }) {
       this.containerEl = containerEl;
       this.playStageEl = playStageEl;
       this.device = device === 'mobile' ? 'mobile' : 'pc';
       this.onRequestRetry = typeof onRequestRetry === 'function' ? onRequestRetry : null;
+      this.onCurtainPlayComplete = typeof onCurtainPlayComplete === 'function' ? onCurtainPlayComplete : null;
       this.onRequestHomeComplete = typeof onRequestHomeComplete === 'function' ? onRequestHomeComplete : null;
 
       this.hostEl = createResultHostDOM(this.device);
@@ -682,7 +683,7 @@
           e.preventDefault();
           e.stopPropagation();
           if (this.isInputLocked || this.state !== 'result' || this.resultMode !== 'lose') return;
-          this.transitionFadeToPlay({ stageId: this.currentStageId });
+          this.transitionCurtainToPlay({ stageId: this.currentStageId });
         });
       }
 
@@ -702,7 +703,7 @@
           if (this.isInputLocked || this.state !== 'detail') return;
           // Stage 5 "再挑戦" returns to Stage 5 PLAY; Stages 1–4 "次のステージへ" advances to Stage N+1 PLAY!
           const nextStageId = this.currentStageId >= 5 ? 5 : this.currentStageId + 1;
-          this.transitionFadeToPlay({ stageId: nextStageId });
+          this.transitionCurtainToPlay({ stageId: nextStageId });
         });
       }
 
@@ -712,7 +713,7 @@
           e.stopPropagation();
           if (this.isInputLocked || this.state !== 'detail') return;
           if (this.activeDetailData && this.activeDetailData.isLounge) {
-            this.transitionFadeToPlay({
+            this.transitionCurtainToPlay({
               loungeConfig: {
                 difficulty: this.activeDetailData.difficulty,
                 difficultyLabel: this.activeDetailData.difficultyLabel,
@@ -720,7 +721,7 @@
               },
             });
           } else {
-            this.transitionFadeToPlay({ stageId: this.currentStageId });
+            this.transitionCurtainToPlay({ stageId: this.currentStageId });
           }
         });
       }
@@ -1357,7 +1358,11 @@
         onTransitionComplete: () => {
           if (this.homeLayerEl) this.homeLayerEl.inert = false;
           this.setInputLocked(false);
-          if (typeof onComplete === 'function') onComplete();
+          if (typeof onComplete === 'function') {
+            onComplete();
+          } else if (this.onCurtainPlayComplete) {
+            this.onCurtainPlayComplete();
+          }
         },
       });
     }

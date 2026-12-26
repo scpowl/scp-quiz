@@ -18,6 +18,13 @@
   display: flex;
 }
 
+/* Keep outer letterbox & shell strictly pure black while Sound ON/OFF screen is active */
+.app-page:has(.intro-sound-screen.is-active),
+.pc-shell:has(.intro-sound-screen.is-active),
+.mobile-shell:has(.intro-sound-screen.is-active) {
+  background: #000000;
+}
+
 /* ==========================================================================
    SCREEN 1: SOUND ON / OFF SELECTION (音声オンオフ.html)
    ========================================================================== */

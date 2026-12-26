@@ -637,6 +637,17 @@
         const ph = PHASES[k];
         lastPhaseIdx = k;
 
+        // Play uploaded MP3 SFX cues (flames & exact Joker impact!)
+        if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+          if (ph.name === 'magic_circle_first_flames') {
+            window.SCPBgm.playSfx('stage5_flame');
+          } else if (ph.name === 'fire_pillar_lightning_burst') {
+            window.SCPBgm.playSfx('stage5_flame_burst');
+          } else if (ph.name === 'joker_boss_cutin') {
+            window.SCPBgm.playSfx('stage5_impact');
+          }
+        }
+
         if (typeof activePhaseCallback === 'function') {
           try { activePhaseCallback(ph.name, ph.t); } catch (_) {}
         }

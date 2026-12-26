@@ -562,6 +562,10 @@
             if (typeof target === 'number') setActiveStage(target);
             startQuiz(360, { keepCurtain: true });
           },
+          onCurtainPlayComplete: () => {
+            session.isTransitioning = false;
+            triggerPreparedQuestionFlip(100);
+          },
           onRequestHomeComplete: () => {
             session.active = false;
             session.isTransitioning = false;
@@ -1265,6 +1269,9 @@
       }
       renderHearts();
       updateProgressHUD();
+      if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+        window.SCPBgm.playSfx('wrong');
+      }
 
       triggerCutin({
         isCorrect: false,
@@ -1507,6 +1514,7 @@
       forceCloseCutin();
       if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
       if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
+      else stageEl.style.visibility = 'visible';
       cancelQuestionReading();
       clearInterval(session.timerId);
       clearTimeout(session.flipDelayId);
@@ -1564,6 +1572,7 @@
       forceCloseCutin();
       if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
       if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
+      else stageEl.style.visibility = 'visible';
       cancelQuestionReading();
       clearInterval(session.timerId);
       clearTimeout(session.flipDelayId);
@@ -1666,6 +1675,9 @@
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
+        if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+          window.SCPBgm.playSfx('correct');
+        }
 
         triggerCutin({
           isCorrect: true,
@@ -1690,6 +1702,9 @@
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
+        if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+          window.SCPBgm.playSfx('wrong');
+        }
 
         triggerCutin({
           isCorrect: false,
@@ -2506,6 +2521,12 @@
         if (window.SCPBgm) window.SCPBgm.stop(e.data.fadeMs);
         return;
       }
+      if (e.data.type === 'scp-sfx-play') {
+        if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function' && e.data.key) {
+          window.SCPBgm.playSfx(e.data.key);
+        }
+        return;
+      }
       if (e.data.type === 'scp-stage5-unlock-phase') {
         if (typeof window.onStage5UnlockPhaseChange === 'function') {
           try { window.onStage5UnlockPhaseChange(e.data.phase, e.data.time); } catch (_) {}
@@ -2635,6 +2656,20 @@
 
     pendingFirstHomePrompt = scheduleFirstHomeTutorialPrompt;
 
+    // Keep Play stage strictly hidden on initial boot until a quiz actually launches
+    stageEl.style.visibility = 'hidden';
+
+    const releaseBootLock = () => {
+      const cssReady = window.__SCP_CSS_READY__ && typeof window.__SCP_CSS_READY__.then === 'function'
+        ? window.__SCP_CSS_READY__
+        : Promise.resolve();
+      cssReady.then(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('scp-boot-sound-lock', 'scp-boot-result-lock');
+        });
+      });
+    };
+
     if (isSharedResultLink && resultTransition) {
       const modeParam = String(urlParams.get('mode') || 'stage').toLowerCase();
       const isLoungeShared = modeParam === 'lounge';
@@ -2664,12 +2699,17 @@
         timeText: timeVal,
         isNewBest: urlParams.get('newbest') === '1',
       });
+      releaseBootLock();
     } else if (introFlow) {
       introFlow.showSoundScreen();
+      releaseBootLock();
     } else if (resultTransition) {
       resultTransition.showHomeImmediate(currentStageId);
+      releaseBootLock();
       scheduleFirstHomeTutorialPrompt();
     } else {
+      stageEl.style.visibility = 'visible';
+      releaseBootLock();
       startQuiz(420);
     }
   }
