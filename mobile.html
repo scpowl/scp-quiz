@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#083d26">
   <title>SCP QUIZ ROYAL</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,38 +100,42 @@
               <span id="answer-slots-circles" class="answer-slots-circles" aria-label="答えの文字数"></span>
             </div>
 
-            <!-- 2.5D Playing Card Stage -->
-            <div id="card-slot" class="card-slot" title="タップで問題文を即時全表示">
-              <div id="card-pivot" class="card-pivot" data-face="back">
-                <div id="card-edge-rim" class="card-edge-rim" aria-hidden="true"></div>
+            <!-- 2.5D Playing Card Stage (flex: 1 1 0% matching scp_quiz29.html) -->
+            <div class="card-stage-area">
+              <div id="card-slot" class="card-slot" title="タップで問題文を即時全表示">
+                <div id="card-pivot" class="card-pivot" data-face="back">
+                  <div id="card-edge-rim" class="card-edge-rim" aria-hidden="true"></div>
 
-                <div class="card-face card-face-back" aria-hidden="true">
-                  <img class="card-face-art" src="assets/card-back-sp.webp" alt="" decoding="async">
-                  <div id="card-back-light" class="card-face-lighting"></div>
-                </div>
-
-                <div class="card-face card-face-front">
-                  <img class="card-face-art" src="assets/card-front-sp.webp" alt="" decoding="async">
-                  <div class="card-front-content">
-                    <div id="quiz-q-box-wrap" class="card-q-box-wrap">
-                      <div id="quiz-q-scroll" class="card-q-scroll">
-                        <p id="quiz-question-text" class="card-question-text" aria-live="off"></p>
-                      </div>
-                      <div class="card-q-scroll-fade" aria-hidden="true"></div>
-                    </div>
+                  <div class="card-face card-face-back" aria-hidden="true">
+                    <img class="card-face-art" src="assets/card-back-sp.webp" alt="" decoding="async">
+                    <div id="card-back-light" class="card-face-lighting"></div>
                   </div>
-                  <div id="card-front-light" class="card-face-lighting" aria-hidden="true"></div>
+
+                  <div class="card-face card-face-front">
+                    <img class="card-face-art" src="assets/card-front-sp.webp" alt="" decoding="async">
+                    <div class="card-front-content">
+                      <div id="quiz-q-box-wrap" class="card-q-box-wrap">
+                        <div id="quiz-q-scroll" class="card-q-scroll">
+                          <p id="quiz-question-text" class="card-question-text" aria-live="off"></p>
+                        </div>
+                        <div class="card-q-scroll-fade" aria-hidden="true"></div>
+                      </div>
+                    </div>
+                    <div id="card-front-light" class="card-face-lighting" aria-hidden="true"></div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Bottom-Right Pass Button -->
-            <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" aria-label="この問題をパス（ライフを1消費）">
-              <span>パス</span>
-              <span class="btn-pass-cost">(-<svg class="btn-pass-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-              </svg>)</span>
-            </button>
+            <!-- Bottom-Right Pass Action Row (normal flex flow, never overlaps card) -->
+            <div class="play-actions-row">
+              <button id="btn-pass-question" type="button" class="btn-pass quiz-focus-ring" aria-label="この問題をパス（ライフを1消費）">
+                <span>パス</span>
+                <span class="btn-pass-cost">(-<svg class="btn-pass-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>)</span>
+              </button>
+            </div>
           </div>
 
           <!-- Red Damage Vignette -->
