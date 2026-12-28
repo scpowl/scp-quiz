@@ -1033,6 +1033,568 @@ body.is-stage4-play .mobile-shell {
 }
 
 /* ==========================================================================
+   STAGE 4 ENDLESS PERSONAL-BEST BREAKTHROUGH GAUGE
+   - Shown from 2nd completed Stage 4 run onward (max = personal best correct)
+   - Intact ornate double-finial gold bar -> 100% stress cracks -> 0.5s shatter
+     + piercing golden energy beam + baroque crest badge -> per-correct pop
+   ========================================================================== */
+.hud-endless-gauge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 14;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.hud-endless-gauge[hidden],
+.play-stage:not(.is-endless-play) .hud-endless-gauge {
+  display: none;
+}
+
+.endless-gauge-bar-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  overflow: visible;
+}
+
+.endless-finial {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  display: block;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.68));
+  pointer-events: none;
+}
+
+.endless-finial-left {
+  margin-right: -5px;
+}
+
+.endless-finial-right {
+  margin-left: -5px;
+  transform-origin: 18% 50%;
+  transition: opacity 90ms ease;
+}
+
+.endless-track-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  z-index: 3;
+  padding: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    #fff5c4 0%,
+    #e5b74e 28%,
+    #9f6c16 66%,
+    #d8a73e 86%,
+    #6a4208 100%
+  );
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 250, 224, 0.88),
+    inset 0 -1px 1px rgba(62, 36, 4, 0.88);
+  overflow: visible;
+}
+
+.endless-track-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.5px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #130824 0%, #21103c 55%, #160a2a 100%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.86);
+}
+
+.endless-gauge-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: 1.5px;
+  background:
+    linear-gradient(180deg, rgba(255, 252, 226, 0.72) 0%, rgba(255, 232, 134, 0.12) 44%, rgba(128, 76, 8, 0.34) 100%),
+    linear-gradient(90deg, #c6861b 0%, #e7b542 54%, #fce07e 88%, #fff7ca 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 240, 0.88),
+    0 0 10px rgba(248, 206, 92, 0.42);
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.endless-cracks-svg {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 2px;
+  width: 30%;
+  height: calc(100% - 4px);
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.endless-rupture-edge {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  right: -7px;
+  width: 14px;
+  height: calc(100% + 2px);
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px rgba(255, 220, 110, 0.6));
+}
+
+/* 100% Full / Pre-breakthrough Tension State (Reference Image 3) */
+.hud-endless-gauge.is-endless-full .endless-gauge-fill,
+.hud-endless-gauge.is-endless-broken .endless-gauge-fill {
+  background:
+    linear-gradient(180deg, rgba(255, 254, 238, 0.82) 0%, rgba(255, 236, 148, 0.16) 46%, rgba(132, 78, 8, 0.28) 100%),
+    linear-gradient(90deg, #d19020 0%, #f1c047 52%, #ffec96 86%, #fffbe0 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 244, 0.94),
+    0 0 16px rgba(255, 222, 116, 0.72);
+}
+
+.hud-endless-gauge.is-endless-full .endless-cracks-svg {
+  opacity: 1;
+}
+
+/* Breakthrough Extension Zone (Piercing Beam + Flying Shards + Ornate Crest) */
+.endless-break-zone {
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 14px);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  z-index: 7;
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.endless-pierce-aura {
+  position: absolute;
+  left: -28px;
+  top: 50%;
+  width: calc(100% + 54px);
+  height: 520%;
+  transform: translateY(-50%);
+  background: radial-gradient(
+    ellipse 52% 42% at 48% 50%,
+    rgba(255, 246, 192, 0.85) 0%,
+    rgba(255, 206, 84, 0.42) 32%,
+    rgba(246, 168, 36, 0.14) 56%,
+    rgba(246, 168, 36, 0) 76%
+  );
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.endless-pierce-beam {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  border-radius: 0 3px 3px 0;
+  background:
+    linear-gradient(180deg, #fffef0 0%, #ffea92 22%, #f4bc3e 54%, #c88315 86%, #ffe07c 100%);
+  box-shadow:
+    0 0 12px rgba(255, 222, 108, 0.82),
+    0 0 24px rgba(255, 190, 56, 0.42),
+    inset 0 1px 1px rgba(255, 255, 246, 0.95);
+  transform-origin: left center;
+  transform: scaleX(0);
+  overflow: hidden;
+}
+
+.endless-pierce-beam-sheen {
+  position: absolute;
+  inset: -40% 0;
+  width: 58%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 240, 0.95) 52%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-140%) skewX(-24deg);
+  opacity: 0;
+}
+
+.endless-shards-layer {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 8;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.endless-shard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sw, 18px);
+  height: var(--sh, 13px);
+  margin-left: calc(var(--sw, 18px) * -0.5);
+  margin-top: calc(var(--sh, 13px) * -0.5);
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(18, 6, 34, 0.92)) drop-shadow(0 0 6px rgba(255, 224, 118, 0.85));
+  will-change: transform, opacity;
+  animation: egShardFly var(--dur, 500ms) cubic-bezier(0.16, 0.84, 0.28, 1) var(--delay, 0ms) forwards;
+}
+
+.endless-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sp-size, 6px);
+  height: var(--sp-size, 6px);
+  margin-left: calc(var(--sp-size, 6px) * -0.5);
+  margin-top: calc(var(--sp-size, 6px) * -0.5);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffea94 55%, rgba(255, 198, 64, 0) 100%);
+  box-shadow: 0 0 10px rgba(255, 236, 146, 0.98);
+  will-change: transform, opacity;
+  animation: egSparkFly var(--dur, 460ms) cubic-bezier(0.12, 0.82, 0.26, 1) var(--delay, 20ms) forwards;
+}
+
+.endless-best-crest {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -10px;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.endless-crest-glow {
+  position: absolute;
+  inset: -52%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 250, 212, 0.88) 0%,
+    rgba(255, 210, 88, 0.38) 32%,
+    rgba(255, 184, 42, 0.10) 54%,
+    rgba(255, 184, 42, 0) 70%
+  );
+  opacity: 0.34;
+  transform: scale(0.92);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.endless-crest-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 10px rgba(255, 210, 88, 0.42));
+}
+
+.endless-best-count {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #fff3bd;
+  text-shadow:
+    0 2px 4px rgba(34, 18, 3, 0.94),
+    0 0 10px rgba(255, 224, 120, 0.52);
+}
+
+/* Landed Persistent Overdriven State (Reference Image 4) */
+.hud-endless-gauge.is-endless-broken .endless-finial-right {
+  opacity: 0;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-track-body {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 0;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-track-inner {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-cracks-svg {
+  opacity: 0.88;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-rupture-edge {
+  opacity: 1;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-break-zone {
+  opacity: 1;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-pierce-aura {
+  opacity: 0.48;
+}
+
+.hud-endless-gauge.is-endless-broken .endless-pierce-beam {
+  transform: scaleX(1);
+}
+
+/* Active ~0.50s Breakthrough Animation (Reference Images 3 -> 2 -> 1 -> 4) */
+.hud-endless-gauge.is-endless-breaking .endless-finial-right {
+  opacity: 1;
+  animation: egFinialShatter 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-track-body {
+  animation: egTrackRecoil 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-pierce-aura {
+  animation: egPierceAuraBurst 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-pierce-beam {
+  animation: egBeamPierce 430ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-pierce-beam-sheen {
+  animation: egBeamSheenSweep 400ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-best-crest {
+  animation: egCrestReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.hud-endless-gauge.is-endless-breaking .endless-crest-glow {
+  animation: egCrestBurstGlow 460ms ease-out 80ms both;
+}
+
+/* Subsequent Correct-Answer Count-Up Glow & Scale Pop */
+.hud-endless-gauge.is-badge-pop .endless-best-crest {
+  animation: egBadgeCountPop 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-endless-gauge.is-badge-pop .endless-crest-glow {
+  animation: egBadgeGlowFlash 380ms ease-out;
+}
+
+.hud-endless-gauge.is-badge-pop .endless-best-count {
+  animation: egCountTextFlash 380ms ease-out;
+}
+
+.hud-endless-gauge.is-badge-pop .endless-pierce-beam-sheen {
+  animation: egBeamSheenSweep 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes egFinialShatter {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.68)) brightness(1);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(4px, 0, 0) scale(1.26, 1.32);
+    filter: drop-shadow(0 0 14px rgba(255, 245, 190, 0.98)) brightness(2.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(26px, -4px, 0) scale(1.52) rotate(16deg);
+    filter: drop-shadow(0 0 18px rgba(255, 232, 130, 0)) brightness(2.6);
+  }
+}
+
+@keyframes egTrackRecoil {
+  0% { transform: translate3d(0, 0, 0); }
+  28% { transform: translate3d(-2.5px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes egPierceAuraBurst {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.55);
+  }
+  32% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.24);
+  }
+  100% {
+    opacity: 0.48;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+@keyframes egBeamPierce {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  58% {
+    transform: scaleX(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes egBeamSheenSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  22% {
+    opacity: 0.96;
+  }
+  82% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(250%) skewX(-24deg);
+  }
+}
+
+@keyframes egCrestReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) scale(0.38);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0) scale(1.2);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes egCrestBurstGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1.48);
+  }
+  100% {
+    opacity: 0.34;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes egShardFly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sx, 36px) * 0.82), calc(var(--sy, -18px) * 0.82), 0) rotate(calc(var(--rot, 110deg) * 0.78)) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 36px), var(--sy, -18px), 0) rotate(var(--rot, 110deg)) scale(0.5);
+  }
+}
+
+@keyframes egSparkFly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sx, 48px) * 0.76), calc(var(--sy, -12px) * 0.76), 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 48px), var(--sy, -12px), 0) scale(0.2);
+  }
+}
+
+@keyframes egBadgeCountPop {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  32% {
+    transform: scale(1.28);
+    filter: brightness(1.48);
+  }
+  72% {
+    transform: scale(0.96);
+    filter: brightness(1.08);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes egBadgeGlowFlash {
+  0% {
+    opacity: 0.34;
+    transform: scale(0.95);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.56);
+  }
+  100% {
+    opacity: 0.34;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes egCountTextFlash {
+  0% {
+    color: #fff3bd;
+    text-shadow: 0 2px 4px rgba(34, 18, 3, 0.94), 0 0 10px rgba(255, 224, 120, 0.52);
+  }
+  28% {
+    color: #ffffff;
+    text-shadow: 0 0 14px rgba(255, 255, 232, 0.98), 0 0 24px rgba(255, 214, 92, 0.95);
+  }
+  100% {
+    color: #fff3bd;
+    text-shadow: 0 2px 4px rgba(34, 18, 3, 0.94), 0 0 10px rgba(255, 224, 120, 0.52);
+  }
+}
+
+/* ==========================================================================
    BOTTOM-RIGHT PASS BUTTON (Modern Web Guidance + Stage 5 Joker Cooldown)
    ========================================================================== */
 .btn-pass {
@@ -1274,6 +1836,40 @@ body.is-stage4-play .mobile-shell {
   font-size: clamp(11px, 1.15cqi, 18px);
 }
 
+/* PC Stage 4 Endless Breakthrough Gauge (Aligned to 44.7cqi card width; break-zone extends cleanly into right velvet margin) */
+.play-stage[data-play-mode="pc"] .hud-endless-gauge {
+  width: 44.7cqi;
+  margin-bottom: 2.1cqb;
+}
+
+.play-stage[data-play-mode="pc"] .endless-track-body {
+  height: clamp(15px, 2.25cqb, 24px);
+}
+
+.play-stage[data-play-mode="pc"] .endless-finial {
+  width: clamp(22px, 2.35cqi, 36px);
+  height: clamp(19px, 2.0cqi, 30px);
+}
+
+.play-stage[data-play-mode="pc"] .endless-break-zone {
+  left: calc(100% - clamp(18px, 1.95cqi, 28px));
+}
+
+.play-stage[data-play-mode="pc"] .endless-pierce-beam {
+  width: clamp(72px, 8.0cqi, 124px);
+  height: clamp(12px, 1.75cqb, 18px);
+}
+
+.play-stage[data-play-mode="pc"] .endless-best-crest {
+  width: clamp(64px, 6.8cqi, 102px);
+  height: clamp(42px, 4.65cqi, 66px);
+  margin-left: clamp(-14px, -1.1cqi, -8px);
+}
+
+.play-stage[data-play-mode="pc"] .endless-best-count {
+  font-size: clamp(15px, 1.92cqi, 30px);
+}
+
 .play-stage[data-play-mode="pc"] .hud-left {
   gap: 1.05cqi;
 }
@@ -1478,6 +2074,50 @@ body.is-stage4-play .mobile-shell {
 
 .play-stage[data-play-mode="mobile"] .hud-goal-count {
   font-size: clamp(11px, 3.1cqi, 15px);
+}
+
+/* Mobile Stage 4 Endless Breakthrough Gauge (Contained cleanly inside 96% width with zero viewport clipping) */
+.play-stage[data-play-mode="mobile"] .hud-endless-gauge {
+  width: 96%;
+  justify-content: flex-start;
+  margin-bottom: 2px;
+}
+
+.play-stage[data-play-mode="mobile"] .endless-gauge-bar-frame {
+  width: 100%;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.play-stage[data-play-mode="mobile"] .hud-endless-gauge.is-endless-broken .endless-gauge-bar-frame {
+  width: calc(100% - clamp(76px, 22cqi, 92px));
+}
+
+.play-stage[data-play-mode="mobile"] .endless-track-body {
+  height: clamp(14px, 4.1cqi, 18px);
+}
+
+.play-stage[data-play-mode="mobile"] .endless-finial {
+  width: clamp(19px, 5.4cqi, 24px);
+  height: clamp(16px, 4.6cqi, 20px);
+}
+
+.play-stage[data-play-mode="mobile"] .endless-break-zone {
+  left: calc(100% - clamp(13px, 3.8cqi, 17px));
+}
+
+.play-stage[data-play-mode="mobile"] .endless-pierce-beam {
+  width: clamp(34px, 9.8cqi, 44px);
+  height: clamp(10px, 2.9cqi, 13px);
+}
+
+.play-stage[data-play-mode="mobile"] .endless-best-crest {
+  width: clamp(52px, 14.6cqi, 64px);
+  height: clamp(34px, 9.6cqi, 41px);
+  margin-left: -8px;
+}
+
+.play-stage[data-play-mode="mobile"] .endless-best-count {
+  font-size: clamp(13px, 3.85cqi, 17px);
 }
 
 .play-stage[data-play-mode="mobile"] .hud-left {
@@ -2206,5 +2846,27 @@ dialog.casino-dialog[data-closing]::backdrop {
   dialog.casino-dialog,
   dialog.casino-dialog::backdrop {
     transition-duration: 0.01ms !important;
+  }
+
+  .endless-gauge-fill,
+  .play-stage[data-play-mode="mobile"] .endless-gauge-bar-frame {
+    transition-duration: 0.01ms !important;
+  }
+
+  .hud-endless-gauge.is-endless-breaking .endless-finial-right,
+  .hud-endless-gauge.is-endless-breaking .endless-track-body,
+  .hud-endless-gauge.is-endless-breaking .endless-pierce-aura,
+  .hud-endless-gauge.is-endless-breaking .endless-pierce-beam,
+  .hud-endless-gauge.is-endless-breaking .endless-pierce-beam-sheen,
+  .hud-endless-gauge.is-endless-breaking .endless-best-crest,
+  .hud-endless-gauge.is-endless-breaking .endless-crest-glow,
+  .hud-endless-gauge.is-badge-pop .endless-best-crest,
+  .hud-endless-gauge.is-badge-pop .endless-crest-glow,
+  .hud-endless-gauge.is-badge-pop .endless-best-count,
+  .hud-endless-gauge.is-badge-pop .endless-pierce-beam-sheen,
+  .endless-shard,
+  .endless-spark {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
   }
 }

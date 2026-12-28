@@ -768,6 +768,12 @@
       loungeDifficulty: 'easy',
       loungeDifficultyLabel: 'EASY',
       loungeQuestionCount: 10,
+      endlessBestCutinEligible: false,
+      endlessBaselineBest: 0,
+      endlessBestCutinShown: false,
+      endlessGaugeBroken: false,
+      endlessBreakTimerId: null,
+      endlessBadgePopTimerId: null,
       deck: [],
       results: [], // 'correct' | 'wrong' per question index
       index: 0,
@@ -1093,7 +1099,169 @@
       return { deck, consecutiveLowCount };
     }
 
+    function clearEndlessGaugeTimers() {
+      clearTimeout(session.endlessBreakTimerId);
+      clearTimeout(session.endlessBadgePopTimerId);
+      session.endlessBreakTimerId = null;
+      session.endlessBadgePopTimerId = null;
+    }
+
+    function spawnEndlessShards() {
+      const layer = $('endless-shards-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+
+      const isMobile = mode === 'mobile';
+      const scale = isMobile ? 0.66 : 1;
+      const shardPaths = [
+        'M10 1L19 11L4 17L1 6Z',
+        'M3 1L19 5L14 17L1 13Z',
+        'M10 1L19 15L2 17Z',
+        'M1 4L16 1L19 13L6 17Z',
+      ];
+      const shardFills = ['#fff1a8', '#f6c84c', '#e6ad2e', '#ffe47a'];
+      // Deterministic radial burst choreography faithfully reproducing the shatter reference frames
+      const shardSpecs = [
+        { sx: 14, sy: -48, rot: -118, w: 17, h: 13, delay: 0, dur: 480 },
+        { sx: 42, sy: -54, rot: 92, w: 21, h: 14, delay: 8, dur: 500 },
+        { sx: 72, sy: -44, rot: 144, w: 18, h: 12, delay: 16, dur: 500 },
+        { sx: 24, sy: -26, rot: -74, w: 13, h: 10, delay: 6, dur: 460 },
+        { sx: 92, sy: -28, rot: 165, w: 16, h: 11, delay: 20, dur: 500 },
+        { sx: 10, sy: 44, rot: 108, w: 16, h: 12, delay: 4, dur: 480 },
+        { sx: 44, sy: 48, rot: -132, w: 20, h: 13, delay: 12, dur: 500 },
+        { sx: 76, sy: 38, rot: 126, w: 17, h: 11, delay: 18, dur: 500 },
+        { sx: 26, sy: 24, rot: 86, w: 13, h: 9, delay: 6, dur: 450 },
+        { sx: 58, sy: -14, rot: 150, w: 14, h: 9, delay: 24, dur: 470 },
+        { sx: 56, sy: 18, rot: -96, w: 13, h: 9, delay: 22, dur: 470 },
+        { sx: -12, sy: -34, rot: -140, w: 13, h: 10, delay: 0, dur: 440 },
+        { sx: -10, sy: 32, rot: 130, w: 13, h: 10, delay: 0, dur: 440 },
+        { sx: 104, sy: -10, rot: 180, w: 14, h: 9, delay: 28, dur: 500 },
+      ];
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const frag = document.createDocumentFragment();
+      shardSpecs.forEach((spec, idx) => {
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('class', 'endless-shard');
+        svg.setAttribute('viewBox', '0 0 20 18');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.setProperty('--sx', `${Math.round(spec.sx * scale)}px`);
+        svg.style.setProperty('--sy', `${Math.round(spec.sy * scale)}px`);
+        svg.style.setProperty('--rot', `${spec.rot}deg`);
+        svg.style.setProperty('--sw', `${Math.max(7, Math.round(spec.w * scale))}px`);
+        svg.style.setProperty('--sh', `${Math.max(5, Math.round(spec.h * scale))}px`);
+        svg.style.setProperty('--delay', `${spec.delay}ms`);
+        svg.style.setProperty('--dur', `${spec.dur}ms`);
+        const poly = document.createElementNS(svgNS, 'path');
+        poly.setAttribute('d', shardPaths[idx % shardPaths.length]);
+        poly.setAttribute('fill', shardFills[idx % shardFills.length]);
+        poly.setAttribute('stroke', '#694008');
+        poly.setAttribute('stroke-width', '1.4');
+        poly.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(poly);
+        frag.appendChild(svg);
+      });
+
+      const sparkSpecs = [
+        { sx: 28, sy: -32, size: 5, delay: 20, dur: 440 },
+        { sx: 54, sy: -24, size: 6, delay: 36, dur: 470 },
+        { sx: 84, sy: -16, size: 5, delay: 50, dur: 490 },
+        { sx: 96, sy: 4, size: 6, delay: 60, dur: 490 },
+        { sx: 76, sy: 22, size: 5, delay: 44, dur: 470 },
+        { sx: 42, sy: 28, size: 5, delay: 28, dur: 450 },
+        { sx: 18, sy: 20, size: 4, delay: 16, dur: 420 },
+        { sx: 64, sy: -4, size: 4, delay: 48, dur: 430 },
+      ];
+      sparkSpecs.forEach((sp) => {
+        const el = document.createElement('span');
+        el.className = 'endless-spark';
+        el.style.setProperty('--sx', `${Math.round(sp.sx * scale)}px`);
+        el.style.setProperty('--sy', `${Math.round(sp.sy * scale)}px`);
+        el.style.setProperty('--sp-size', `${Math.max(3, Math.round(sp.size * scale))}px`);
+        el.style.setProperty('--delay', `${sp.delay}ms`);
+        el.style.setProperty('--dur', `${sp.dur}ms`);
+        frag.appendChild(el);
+      });
+      layer.appendChild(frag);
+    }
+
+    function updateEndlessGauge({ reset = false, animateBreakthrough = false, animateBadgePop = false } = {}) {
+      const gauge = $('hud-endless-gauge');
+      const fill = $('endless-gauge-fill');
+      const countEl = $('endless-best-count');
+      const shardsLayer = $('endless-shards-layer');
+      if (!gauge) return;
+
+      const showEndless = Boolean(session.isEndless && session.endlessBestCutinEligible);
+      gauge.hidden = !showEndless;
+      gauge.setAttribute('aria-hidden', String(!showEndless));
+
+      if (!showEndless || reset) {
+        clearEndlessGaugeTimers();
+        gauge.classList.remove('is-endless-full', 'is-endless-broken', 'is-endless-breaking', 'is-badge-pop');
+        if (shardsLayer) shardsLayer.innerHTML = '';
+        if (fill) fill.style.width = '0%';
+        if (countEl) countEl.textContent = '0';
+        if (!showEndless) return;
+      }
+
+      const maxBest = Math.max(0, Number(session.endlessBaselineBest) || 0);
+      const cur = Math.max(0, Number(session.correctCount) || 0);
+
+      if (animateBreakthrough && !session.endlessGaugeBroken) {
+        session.endlessGaugeBroken = true;
+        if (fill) fill.style.width = '100%';
+        if (countEl) countEl.textContent = String(cur);
+        gauge.setAttribute('aria-label', `自己ベスト突破！ 現在 ${cur} 問正解（過去ベスト ${maxBest} 問）`);
+        gauge.classList.add('is-endless-full', 'is-endless-broken');
+        gauge.classList.remove('is-endless-breaking', 'is-badge-pop');
+        spawnEndlessShards();
+        void gauge.offsetWidth;
+        gauge.classList.add('is-endless-breaking');
+        clearTimeout(session.endlessBreakTimerId);
+        session.endlessBreakTimerId = setTimeout(() => {
+          gauge.classList.remove('is-endless-breaking');
+          if (shardsLayer) shardsLayer.innerHTML = '';
+          session.endlessBreakTimerId = null;
+        }, 540);
+        return;
+      }
+
+      if (animateBadgePop && session.endlessGaugeBroken) {
+        if (fill) fill.style.width = '100%';
+        if (countEl) countEl.textContent = String(cur);
+        gauge.setAttribute('aria-label', `自己ベスト更新中！ 現在 ${cur} 問正解（過去ベスト ${maxBest} 問）`);
+        gauge.classList.remove('is-badge-pop');
+        void gauge.offsetWidth;
+        gauge.classList.add('is-badge-pop');
+        clearTimeout(session.endlessBadgePopTimerId);
+        session.endlessBadgePopTimerId = setTimeout(() => {
+          gauge.classList.remove('is-badge-pop');
+          session.endlessBadgePopTimerId = null;
+        }, 420);
+        return;
+      }
+
+      if (session.endlessGaugeBroken) {
+        if (fill) fill.style.width = '100%';
+        gauge.classList.add('is-endless-full', 'is-endless-broken');
+        return;
+      }
+
+      // Pre-breakthrough progress (0 .. maxBest)
+      const ratio = maxBest > 0 ? Math.min(1, cur / maxBest) : (cur > 0 ? 1 : 0);
+      if (fill) fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+      const isFull = (maxBest > 0 && cur >= maxBest) || (maxBest === 0 && cur > 0);
+      gauge.classList.toggle('is-endless-full', isFull);
+      gauge.setAttribute(
+        'aria-label',
+        maxBest > 0
+          ? `自己ベストまで ${Math.min(cur, maxBest)} / ${maxBest} 問正解`
+          : `自己ベスト更新まであと1問正解`
+      );
+    }
+
     function updateGoalGauge(pulseCrown = false) {
+      updateEndlessGauge();
       const bar = $('hud-goal-bar');
       const prog = $('quiz-goal-progress');
       const countEl = $('hud-goal-count');
@@ -1177,7 +1345,9 @@
       stageEl.classList.toggle('is-endless-play', session.isEndless);
       document.body.classList.toggle('is-stage4-play', session.isEndless);
       stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
-      stageEl.classList.toggle('has-goal-gauge', !session.isLounge && !session.isEndless);
+      const hasAnyTopGauge = (!session.isLounge && !session.isEndless)
+        || Boolean(session.isEndless && session.endlessBestCutinEligible);
+      stageEl.classList.toggle('has-goal-gauge', hasAnyTopGauge);
       const loungePill = $('hud-lounge-pill');
       if (loungePill) {
         loungePill.classList.toggle('hidden', !session.isLounge);
@@ -1200,9 +1370,7 @@
       const total = session.deck.length;
       const qText = $('quiz-progress-badge');
       if (qText) {
-        if (session.isEndless) {
-          qText.textContent = `Q ${session.index + 1} / ∞`;
-        } else if (session.isLounge) {
+        if (session.isLounge) {
           qText.textContent = `Q ${session.index + 1} / ${total}`;
         } else {
           qText.textContent = `Q ${session.index + 1}`;
@@ -1914,12 +2082,17 @@
       session.stage5PassUsed = 0;
       session.stage5PassCooldown = false;
       // Best-update cut-in eligibility for Stage 4 Endless:
-      // Disabled on first-ever Endless play (no prior 'stage:4' record) OR prior best < 5 correct answers!
+      // Aborted matches are NEVER counted — only completed FINISH matches ('stage:4') qualify!
+      // Triggers whenever correctCount beats the prior best, even if prior best is < 5.
       const prevEndlessRec = isStage5Endless ? loadBestRecords()['stage:4'] : null;
       const prevEndlessBestCorrect = prevEndlessRec ? Math.max(0, Number(prevEndlessRec.correct) || 0) : 0;
-      session.endlessBestCutinEligible = Boolean(isStage5Endless && prevEndlessRec && prevEndlessBestCorrect >= 5);
+      const hasCompletedEndlessMatch = Boolean(
+        prevEndlessRec && (typeof prevEndlessRec.finishedMatches === 'number' ? prevEndlessRec.finishedMatches >= 1 : true)
+      );
+      session.endlessBestCutinEligible = Boolean(isStage5Endless && hasCompletedEndlessMatch);
       session.endlessBaselineBest = prevEndlessBestCorrect;
       session.endlessBestCutinShown = false;
+      session.endlessGaugeBroken = false;
       session.endlessConsecutiveLow = 0;
       if (isStage5Endless) {
         const built = buildEndlessDeck(initialBufferCount, 1, 0);
@@ -1953,6 +2126,7 @@
         window.SCPBgm.playForStage(currentStageId);
       }
       applyPlayModeUI();
+      updateEndlessGauge({ reset: true });
       updateTimerDisplay();
       renderHearts();
       refreshMobileQuizViewportLock();
@@ -1982,6 +2156,8 @@
       session.isTransitioning = Boolean(keepPlayCurtain);
       session.isLounge = true;
       session.isEndless = false;
+      session.endlessBestCutinEligible = false;
+      session.endlessGaugeBroken = false;
       session.targetCorrect = null;
       session.stage5PassUsed = 0;
       session.stage5PassCooldown = false;
@@ -2015,6 +2191,7 @@
         window.SCPBgm.playForLounge(normalized.difficulty);
       }
       applyPlayModeUI();
+      updateEndlessGauge({ reset: true });
       updateTimerDisplay();
       refreshMobileQuizViewportLock();
       loadQuestion(initialDelayMs, { deferFlip });
@@ -2122,6 +2299,17 @@
         if (shouldShowBestUpdateCutin) {
           session.endlessBestCutinShown = true;
         }
+        const shouldAnimateEndlessBreakthrough = Boolean(
+          session.isEndless
+          && session.endlessBestCutinEligible
+          && !session.endlessGaugeBroken
+          && session.correctCount > session.endlessBaselineBest
+        );
+        const shouldAnimateEndlessBadgePop = Boolean(
+          session.isEndless
+          && session.endlessBestCutinEligible
+          && session.endlessGaugeBroken
+        );
 
         triggerCutin({
           isCorrect: true,
@@ -2129,6 +2317,11 @@
           sub: formatAnswerCutinSub(q),
           badgeText: '',
           onDone: () => {
+            if (shouldAnimateEndlessBreakthrough) {
+              updateEndlessGauge({ animateBreakthrough: true });
+            } else if (shouldAnimateEndlessBadgePop) {
+              updateEndlessGauge({ animateBadgePop: true });
+            }
             if (reachedStageGoal) {
               finishQuiz('clear');
             } else {
@@ -2248,6 +2441,24 @@
         syncProgressToHomeIframe();
       }
 
+      // Record completed Stage 4 Endless FINISH match immediately (aborted matches never reach finishQuiz!)
+      let stage4IsNewBest = false;
+      if (stageMetaAtWin && stageMetaAtWin.id === JOKER_STAGE_ID) {
+        const recsBefore = loadBestRecords();
+        const prevFinished = Math.max(0, Number(recsBefore['stage:4'] && recsBefore['stage:4'].finishedMatches) || 0);
+        stage4IsNewBest = evaluateAndSaveBestRecord(
+          'stage:4',
+          session.correctCount,
+          session.elapsedSeconds,
+          true
+        );
+        const recsAfter = loadBestRecords();
+        if (recsAfter['stage:4']) {
+          recsAfter['stage:4'].finishedMatches = prevFinished + 1;
+          saveBestRecords(recsAfter);
+        }
+      }
+
       const launchResultTransition = () => {
         if (resultTransition) {
           if (session.isLounge) {
@@ -2313,12 +2524,6 @@
             // Stage 4 (Joker Endless) unifies WIN/LOSE into the Joker-King FINISH! screen!
             const totalAnswered = Math.max(1, session.answeredCount || session.deck.length);
             const passRateS4 = Math.round((session.passCount / totalAnswered) * 100);
-            const isNewBest = evaluateAndSaveBestRecord(
-              'stage:4',
-              session.correctCount,
-              session.elapsedSeconds,
-              true
-            );
             resultTransition.play({
               outcome: 'finish',
               stageId: JOKER_STAGE_ID,
@@ -2334,7 +2539,7 @@
               heartsLeft: session.hearts,
               maxHearts: session.maxHearts || getMaxHearts(),
               timeText: formatTime(session.elapsedSeconds),
-              isNewBest,
+              isNewBest: stage4IsNewBest,
               autoAdvanceToDetail: false,
               onComplete: () => {
                 session.isTransitioning = false;
