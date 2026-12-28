@@ -740,6 +740,9 @@
       this.ambientCanvas = this.hostEl.querySelector('#result-fx-canvas');
       this.ambientCtx = this.ambientCanvas.getContext('2d', { alpha: true });
       this.srHeading = this.hostEl.querySelector('#result-sr-heading');
+      this.winCracker = window.WinCrackerCelebration
+        ? new window.WinCrackerCelebration({ resultStageEl: this.resultStage, device: this.device })
+        : null;
 
       // Post-WIN RESULT Detail Layer Refs
       this.detailSketchLayer = this.hostEl.querySelector('#detail-sketch-layer');
@@ -1224,15 +1227,16 @@
     }
 
     // Show Home Screen immediately as the initial starting screen (no transition animation)
-    showHomeImmediate(stageId = 1) {
+    showHomeImmediate(stageId = 1, { suppressBgm = false, keepCurtain = false, lockInput = false } = {}) {
       this._lastInspect = null;
-      this.cancelTimers();
+      this.cancelTimers({ keepCurtain });
       this.currentStageId = stageId;
       this.state = 'home';
-      this.setInputLocked(false);
+      this.setInputLocked(Boolean(lockInput));
       this.playStageEl.style.visibility = 'hidden';
       this.playStageEl.style.clipPath = 'none';
-      this.hostEl.classList.remove('is-mounted', 'is-interactive', 'is-input-locked');
+      this.hostEl.classList.remove('is-mounted', 'is-interactive');
+      if (!lockInput) this.hostEl.classList.remove('is-input-locked');
       this.hostEl.setAttribute('aria-hidden', 'true');
       this.sketchLayer.style.display = 'none';
       this.resultStage.style.display = 'none';
@@ -1240,16 +1244,19 @@
       this.hideDetailLayers();
       this.whiteVeil.classList.remove('is-active');
       this.whiteVeil.style.opacity = '0';
-      this.curtainVeil.classList.remove('is-active');
-      this.curtainVeil.style.opacity = '0';
+      if (!keepCurtain) {
+        this.curtainVeil.classList.remove('is-active');
+        this.curtainVeil.style.opacity = '0';
+      }
       this.fxCanvas.classList.remove('is-active');
       this.homeLayerEl.classList.remove('is-revealing', 'is-reduced-fade', 'is-faded-in');
       this.homeLayerEl.classList.add('is-active');
       this.homeLayerEl.setAttribute('aria-hidden', 'false');
-      this.homeLayerEl.inert = false;
+      this.homeLayerEl.inert = Boolean(lockInput);
+      document.body.classList.remove('is-stage4-play');
       this.focusHomeStage(stageId);
       if (this.onRequestHomeComplete) this.onRequestHomeComplete();
-      if (window.SCPBgm) {
+      if (!suppressBgm && window.SCPBgm) {
         window.SCPBgm.setDucked(false);
         window.SCPBgm.play('home');
       }
@@ -1588,6 +1595,7 @@
         },
         () => {
           this.setInputLocked(false);
+          if (this.winCracker) this.winCracker.play({ mode: 'win' });
           if (typeof onComplete === 'function') onComplete();
         }
       );
@@ -2233,17 +2241,17 @@
       this.fxCanvas.classList.add('is-active');
       this.fxCtx.clearRect(0, 0, this.cw, this.ch);
 
-      // Choreographed Print Timeline (ms):
-      // 0..340:     Rapid White-Out Fade (source → pure white paper)
-      // 340..500:   Crisp Hold on Pure Blank White Paper
-      // 500..1600:  Top-to-Bottom Dry-Brush Sketch Print
-      // 1600..1860: Brief Completed Sketch Showcase
-      // 1860..3020: Top-to-Bottom Multi-Color Overprint
-      const T_FADE_END   = 340;
-      const T_PAPER_HOLD = 500;
-      const T_SKETCH_END = 1600;
-      const T_DRAFT_HOLD = 1860;
-      const T_COLOR_END  = 3020;
+      // Choreographed Print Timeline (ms) — 2.0x snappy speed (1510ms total):
+      // 0..170:    Rapid White-Out Fade (source → pure white paper)
+      // 170..250:  Crisp Hold on Pure Blank White Paper
+      // 250..800:  Top-to-Bottom Dry-Brush Sketch Print
+      // 800..930:  Brief Completed Sketch Showcase
+      // 930..1510: Top-to-Bottom Multi-Color Overprint
+      const T_FADE_END   = 170;
+      const T_PAPER_HOLD = 250;
+      const T_SKETCH_END = 800;
+      const T_DRAFT_HOLD = 930;
+      const T_COLOR_END  = 1510;
 
       let sourceHidden = false;
       const t0 = performance.now();
@@ -2373,6 +2381,9 @@
         onLand: () => {
           this.hostEl.style.visibility = 'visible';
           this.resultStage.classList.add('is-alive');
+          if (this.winCracker && (resolvedOutcome === 'win' || resolvedOutcome === 'finish')) {
+            this.winCracker.play({ mode: resolvedOutcome });
+          }
           if (resolvedOutcome === 'win' && autoAdvanceToDetail) {
             this.state = 'win_hold';
             this.startAmbientLoop();
@@ -2607,6 +2618,7 @@
       if (this.pasteTimer) { clearTimeout(this.pasteTimer); this.pasteTimer = 0; }
       if (this.pasteFallbackTimer) { clearTimeout(this.pasteFallbackTimer); this.pasteFallbackTimer = 0; }
       if (this.sealBurstTimer) { clearTimeout(this.sealBurstTimer); this.sealBurstTimer = 0; }
+      if (this.winCracker) { this.winCracker.stop(); }
       this.stopAmbientLoop();
     }
   }

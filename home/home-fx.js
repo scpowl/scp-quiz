@@ -55,10 +55,10 @@
         difficultyLabel: 'NORMAL',
         level: 2,
         levelText: '2 / 4',
-        questions: '10問正解',
-        time: '推定7分',
+        questions: '5問正解',
+        time: '推定4分',
         hearts: 3,
-        summary: '基本〜中級が出題。10問正解で勝利',
+        summary: '基本〜中級が出題。5問正解で勝利',
         unlockCondition: 'STAGE 1 クリアで解放'
       }
     },

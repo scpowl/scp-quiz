@@ -71,7 +71,7 @@
 
       var cssFiles = view === 'home'
         ? ['./home/common.css', './home/menu.css', './home/lounge.css', './home/stage5-unlock.css']
-        : ['./play-common.css', './play-result-transition.css', './play-curtain-transition.css', './intro-flow.css', './tutorial.css'];
+        : ['./play-common.css', './play-result-transition.css', './win-cracker.css', './play-curtain-transition.css', './intro-flow.css', './tutorial.css'];
 
       var head = document.head;
       var cssPromises = [];
@@ -1898,6 +1898,7 @@ body.is-production-home {
 
       var scripts = boot.view === 'home'
         ? [
+            './data/scp-licenses.js',
             './home/home-fx.js',
             './home/menu.js',
             './home/lounge.js',
@@ -1914,6 +1915,7 @@ body.is-production-home {
             './result-share.js',
             './play-curtain-transition.js',
             './intro-flow.js',
+            './win-cracker.js',
             './play-result-transition.js',
             './tutorial.js',
             './play-engine.js'

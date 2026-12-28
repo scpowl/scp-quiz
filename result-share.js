@@ -710,7 +710,9 @@
         : (hasMedals ? W * 0.5560 : (detailMode === 'stage' ? W * 0.5620 : W * 0.5680));
       const nbY = isPC
         ? (detailMode === 'stage' ? H * 0.5960 : (detailMode === 'stage5' ? H * 0.5900 : H * 0.5860))
-        : (hasMedals ? H * 0.3090 : (detailMode === 'stage' ? H * 0.3900 : (detailMode === 'stage5' ? H * 0.4860 : H * 0.3920)));
+        : (hasMedals
+            ? (detailMode === 'stage5' ? H * 0.3760 : H * 0.3090)
+            : (detailMode === 'stage' ? H * 0.3900 : (detailMode === 'stage5' ? H * 0.4860 : H * 0.3920)));
       const nbW = W * (isPC ? 0.1350 : (hasMedals ? 0.2020 : 0.2380));
       const nbH = H * (isPC ? 0.1093 : (hasMedals ? 0.0520 : 0.0610));
       const nbImg = pickImg('newBest', '#detail-new-best img');

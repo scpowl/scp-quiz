@@ -64,6 +64,53 @@
         impactStart: 0.35,
         impactEnd: 0.44,
       },
+      best: {
+        duration: 1.25,
+        holdFrame: 0.56,
+        hudReveal: 0.44,
+        slashStart: 0.00,
+        slashEnd: 0.16,
+        bgBloomStart: 0.22,
+        bgBloomEnd: 0.30,
+        parts: [
+          {
+            key: 'best',
+            enterStart: 0.16,
+            landTime: 0.27,
+            startScale: 2.35,
+            startXOff: 38,
+            startYOff: -30,
+            rotStart: -0.05,
+            rotEnd: 0.0,
+            startAlpha: 0.40,
+            sparkSeed: 1201,
+          },
+          {
+            key: 'kou',
+            enterStart: 0.28,
+            landTime: 0.36,
+            startScale: 2.15,
+            startXOff: -52,
+            startYOff: 26,
+            rotStart: -0.04,
+            rotEnd: 0.0,
+            startAlpha: 0.35,
+            sparkSeed: 1307,
+          },
+          {
+            key: 'shin',
+            enterStart: 0.36,
+            landTime: 0.44,
+            startScale: 1.92,
+            startXOff: 48,
+            startYOff: 18,
+            rotStart: 0.04,
+            rotEnd: 0.0,
+            startAlpha: 0.28,
+            sparkSeed: 1409,
+          },
+        ],
+      },
       wrong: {
         duration: 1.68,
         holdFrame: 1.02,
@@ -916,6 +963,8 @@
     let CUTIN_ASSETS = null;
     let PASS_SPRITES = null;
     let passSpritesLoading = false;
+    let BEST_SPRITES = null;
+    let bestSpritesLoading = false;
     let fontsRebaked = false;
 
     function buildPassBlurPyramid(wordImg) {
@@ -971,8 +1020,59 @@
       return PASS_SPRITES;
     }
 
+    function ensureBestSprites() {
+      if (BEST_SPRITES || bestSpritesLoading) return BEST_SPRITES;
+      const raw = window.BEST_CUTIN_ASSETS;
+      if (!raw || !raw.slash || !raw.bgFull || !raw.wordBest || !raw.charKou || !raw.charShin) return null;
+      bestSpritesLoading = true;
+
+      const loadOne = (src) => new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+
+      Promise.all([
+        loadOne(raw.slash),
+        loadOne(raw.bgFull),
+        loadOne(raw.wordBest),
+        loadOne(raw.charKou),
+        loadOne(raw.charShin),
+      ]).then(([slashImg, bgFullImg, bestImg, kouImg, shinImg]) => {
+        if (slashImg && bgFullImg && bestImg && kouImg && shinImg) {
+          BEST_SPRITES = {
+            slashImg,
+            bgFullImg,
+            layout: raw.layout,
+            parts: {
+              best: {
+                img: bestImg,
+                pyramid: buildPassBlurPyramid(bestImg),
+                glintCanvas: makeOffscreen(bestImg.naturalWidth || bestImg.width, bestImg.naturalHeight || bestImg.height),
+              },
+              kou: {
+                img: kouImg,
+                pyramid: buildPassBlurPyramid(kouImg),
+                glintCanvas: makeOffscreen(kouImg.naturalWidth || kouImg.width, kouImg.naturalHeight || kouImg.height),
+              },
+              shin: {
+                img: shinImg,
+                pyramid: buildPassBlurPyramid(shinImg),
+                glintCanvas: makeOffscreen(shinImg.naturalWidth || shinImg.width, shinImg.naturalHeight || shinImg.height),
+              },
+            },
+          };
+        }
+        bestSpritesLoading = false;
+      });
+      return BEST_SPRITES;
+    }
+
     function ensureAssets() {
       ensurePassSprites();
+      ensureBestSprites();
       if (CUTIN_ASSETS) return CUTIN_ASSETS;
       const correctBand = bakeCorrectInkBand();
       const wrongSlashes = PLAN.wrong.slashes.map(s => {
@@ -993,6 +1093,11 @@
       const warmEmber = makeGlowSprite(32, 'rgba(255, 210, 110, 0.75)', 'rgba(220, 110, 20, 0.25)');
       const crimsonSmoke = makeGlowSprite(155, 'rgba(190, 20, 16, 0.82)', 'rgba(110, 10, 10, 0.40)');
       const correctSparks = PLAN.correct.chars.map(c => generateSparks(c.x, c.y, c.sparkSeed, 38));
+      const bestSparks = [
+        generateSparks(640, 240, 1201, 24),
+        generateSparks(530, 445, 1307, 30),
+        generateSparks(758, 440, 1409, 36),
+      ];
       const ambientEmbers = Array.from({ length: 18 }, (_, i) => {
         const r = mulberry32(8100 + i);
         return {
@@ -1007,13 +1112,14 @@
         wrongSplatters: generateWrongSplatters(),
         passSlashDroplets: passDroplets.slashList,
         passBurstSplatters: passDroplets.burstList,
-        correctSparks, ambientEmbers, goldGlow, warmEmber, crimsonSmoke,
+        correctSparks, bestSparks, ambientEmbers, goldGlow, warmEmber, crimsonSmoke,
       };
       return CUTIN_ASSETS;
     }
 
     function prewarm() {
       ensurePassSprites();
+      ensureBestSprites();
       const loadFonts = (document.fonts && document.fonts.load)
         ? Promise.all([
             document.fonts.load('400 200px "Yuji Boku"').catch(() => {}),
@@ -1413,12 +1519,205 @@
       ctx.restore();
     }
 
+    function drawBestWorld(ctx, t, reducedMotion) {
+      const A = ensureAssets();
+      const B = ensureBestSprites();
+      const cfg = PLAN.best;
+      const { sx, sy } = reducedMotion ? { sx: 0, sy: 0 } : getShakeOffset(t, [
+        { t: cfg.parts[0].landTime, dur: 0.12, amp: 8,  seed: 2.1 },
+        { t: cfg.parts[1].landTime, dur: 0.13, amp: 10, seed: 4.7 },
+        { t: cfg.parts[2].landTime, dur: 0.16, amp: 13, seed: 7.3 },
+      ]);
+
+      // Map 1530x720 best.mp4 composition cleanly into 1280x720 virtual world
+      const bgW = 1040;
+      const bgH = 490;
+      const bgLeft = W * 0.5 - bgW * 0.5;
+      const bgTop = H * 0.5 - bgH * 0.5 - 6;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // 1. Diagonal white-silver dry-brush slash sweep (0.00s -> 0.16s, bottom-left -> top-right)
+      const slashP = ease.outQuart(seg(t, cfg.slashStart, cfg.slashEnd));
+      const bloomP = ease.outCubic(seg(t, cfg.bgBloomStart, cfg.bgBloomEnd));
+
+      if (B && slashP > 0 && bloomP < 1) {
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.5 - 6);
+        const angle = -0.41;
+        ctx.rotate(angle);
+        const halfSpan = 590;
+        const leadX = lerp(-halfSpan, halfSpan, slashP);
+        ctx.beginPath();
+        ctx.moveTo(-halfSpan - 90, -340);
+        ctx.lineTo(leadX, -340);
+        if (slashP < 0.99) {
+          const steps = 16;
+          for (let i = 0; i <= steps; i++) {
+            const py = -340 + (i / steps) * 680;
+            const jag = (N.n(i * 1.5, slashP * 5.0) - 0.5) * 98 * (1 - slashP * 0.55);
+            ctx.lineTo(leadX + jag, py);
+          }
+        } else {
+          ctx.lineTo(halfSpan + 90, -340);
+          ctx.lineTo(halfSpan + 90, 340);
+        }
+        ctx.lineTo(-halfSpan - 90, 340);
+        ctx.closePath();
+        ctx.clip();
+        ctx.rotate(-angle);
+        ctx.globalAlpha = clamp(slashP * 2.8, 0, 1) * (1 - bloomP * 0.85);
+        ctx.drawImage(B.slashImg, -bgW * 0.5, -bgH * 0.5, bgW, bgH);
+        ctx.restore();
+      }
+
+      // 2. Flying chalky-white paint droplets during diagonal slash sweep
+      for (const sp of A.passSlashDroplets) {
+        const p = seg(t, sp.t0 * 0.72, sp.t0 * 0.72 + sp.dur);
+        if (p <= 0) continue;
+        const ep = ease.outCubic(p);
+        const px = lerp(sp.x0, sp.x1, ep);
+        const py = lerp(sp.y0, sp.y1, ep);
+        const sc = lerp(0.35, 1.0, ep);
+        const a = sp.alpha * clamp(p * 2.6, 0, 1) * (1 - bloomP * 0.45);
+        ctx.fillStyle = `rgba(248, 251, 255, ${a.toFixed(2)})`;
+        drawIrregularBlob(ctx, px, py, sp.rx * sc, sp.ry * sc, sp.rot, sp.seed, 0.28);
+      }
+
+      // 3. Full white-silver brush slash + explosive radial white splatters (blooms as ベスト lands)
+      if (B && bloomP > 0) {
+        const sc = lerp(0.90, 1.0, bloomP);
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.5 - 6);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = clamp(bloomP * 1.4, 0, 1);
+        ctx.drawImage(B.bgFullImg, -bgW * 0.5, -bgH * 0.5, bgW, bgH);
+        ctx.restore();
+      }
+
+      // 4. Warm golden ambient embers behind landed calligraphy
+      if (t > cfg.parts[0].landTime) {
+        const ambAlpha = seg(t, cfg.parts[0].landTime, cfg.parts[0].landTime + 0.18);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const e of A.ambientEmbers) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * e.speed * 3.0 + e.phase);
+          ctx.globalAlpha = ambAlpha * (0.15 + 0.24 * pulse);
+          const r = e.size * (0.85 + 0.25 * pulse);
+          ctx.drawImage(A.warmEmber, e.x - r, e.y - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
+
+      // 5. Sequential gold-to-crimson brush calligraphy slams: ベスト -> 更 -> 新
+      if (B && B.layout) {
+        const { frameW, frameH } = B.layout;
+        cfg.parts.forEach((part, idx) => {
+          const p = seg(t, part.enterStart, part.landTime);
+          if (p <= 0) return;
+          const info = B.layout[part.key];
+          const spObj = B.parts[part.key];
+          if (!info || !spObj) return;
+
+          const travel = p < 1 ? ease.inQuad(p) : 1;
+          const postT = Math.max(0, t - part.landTime);
+          const settleBounce = !reducedMotion && postT > 0 && postT < 0.15
+            ? 1 + Math.sin((postT / 0.15) * Math.PI) * 0.038 * Math.exp(-postT * 11)
+            : 1;
+
+          const targetW = (info.w / frameW) * bgW;
+          const targetH = (info.h / frameH) * bgH;
+          const targetX = bgLeft + info.cxNorm * bgW;
+          const targetY = bgTop + info.cyNorm * bgH;
+
+          const scaleMul = lerp(part.startScale, 1.0, travel) * settleBounce;
+          const x = lerp(targetX + part.startXOff, targetX, travel);
+          const y = lerp(targetY + part.startYOff, targetY, travel);
+          const rot = lerp(part.rotStart, part.rotEnd, travel);
+          const alpha = p < 1 ? lerp(part.startAlpha, 1.0, ease.outCubic(p)) : 1;
+          const blurVal = p < 1 ? nearestBlur((1 - travel) * 20) : 0;
+          const sprite = spObj.pyramid.levels.get(blurVal);
+          const padScaleX = targetW / spObj.pyramid.bw;
+          const padScaleY = targetH / spObj.pyramid.bh;
+          const drawW = sprite.width * padScaleX;
+          const drawH = sprite.height * padScaleY;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          ctx.scale(scaleMul, scaleMul);
+          ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+
+          // Warm metallic gold specular sheen sweeping across landed letters (0.48s -> 0.94s)
+          if (!reducedMotion && t > 0.48 && t < 0.96 && spObj.glintCanvas) {
+            const gp = clamp((t - 0.48) / 0.46, 0, 1);
+            const gc = spObj.glintCanvas;
+            const gctx = gc.getContext('2d');
+            const glintX = lerp(-gc.width * 0.35, gc.width * 1.35, ease.outCubic(gp));
+            const glintAlpha = Math.sin(gp * Math.PI) * 0.34;
+            gctx.save();
+            gctx.globalCompositeOperation = 'source-over';
+            gctx.clearRect(0, 0, gc.width, gc.height);
+            gctx.drawImage(spObj.img, 0, 0, gc.width, gc.height);
+            gctx.globalCompositeOperation = 'source-in';
+            const gGrad = gctx.createLinearGradient(glintX - 95, 0, glintX + 95, gc.height);
+            gGrad.addColorStop(0, 'rgba(255, 236, 150, 0)');
+            gGrad.addColorStop(0.5, 'rgba(255, 250, 210, 0.95)');
+            gGrad.addColorStop(1, 'rgba(255, 236, 150, 0)');
+            gctx.fillStyle = gGrad;
+            gctx.fillRect(0, 0, gc.width, gc.height);
+            gctx.restore();
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = glintAlpha;
+            ctx.drawImage(gc, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+            ctx.restore();
+          }
+
+          ctx.restore();
+
+          // Crisp golden spark burst at each impact
+          if (!reducedMotion && postT > 0 && postT < 0.48 && A.bestSparks && A.bestSparks[idx]) {
+            const sparks = A.bestSparks[idx];
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const sp of sparks) {
+              const age = (postT - sp.delay) / sp.life;
+              if (age <= 0 || age >= 1) continue;
+              const dist = ease.outExpo(age) * sp.speed * 0.44;
+              const sxp = sp.x0 + Math.cos(sp.ang) * dist;
+              const syp = sp.y0 + Math.sin(sp.ang) * dist + age * age * 24;
+              const fade = (1 - age) ** 1.4;
+              if (sp.isStreak) {
+                ctx.strokeStyle = `rgba(255, 232, 130, ${(fade * 0.90).toFixed(2)})`;
+                ctx.lineWidth = 2.2 * (1 - age * 0.5);
+                ctx.beginPath();
+                ctx.moveTo(sxp, syp);
+                ctx.lineTo(sxp - Math.cos(sp.ang) * sp.size * (1 - age * 0.4), syp - Math.sin(sp.ang) * sp.size * (1 - age * 0.4));
+                ctx.stroke();
+              } else {
+                ctx.globalAlpha = fade * 0.88;
+                const r = sp.size * (1 - age * 0.45);
+                ctx.drawImage(A.goldGlow, sxp - r, syp - r, r * 2, r * 2);
+              }
+            }
+            ctx.restore();
+          }
+        });
+      }
+
+      ctx.restore();
+    }
+
     function computeLayout(vw, vh, mode) {
       const isPortraitPhone = vw < 768 && vh > vw;
       const isLandscapePhone = vh < 520 && vw >= vh;
 
       if (isPortraitPhone) {
-        const textSpanW = mode === 'correct' ? 910 : (mode === 'pass' ? 935 : 930);
+        const textSpanW = mode === 'correct' ? 910 : (mode === 'pass' ? 935 : (mode === 'best' ? 940 : 930));
         const scale = Math.min((vw * 0.92) / textSpanW, (vh * 0.48) / 460);
         return { scale, cx: vw * 0.5, cy: vh * 0.44 };
       }
@@ -1463,6 +1762,7 @@
       ctx.translate(-W * 0.5, -H * 0.5);
       if (mode === 'wrong') drawWrongWorld(ctx, drawT, reducedMotion);
       else if (mode === 'pass') drawPassWorld(ctx, drawT, reducedMotion);
+      else if (mode === 'best') drawBestWorld(ctx, drawT, reducedMotion);
       else drawCorrectWorld(ctx, drawT, reducedMotion);
       ctx.restore();
 
@@ -1545,6 +1845,10 @@
     }
 
     stopFinishCutin();
+
+    if (window.SCPBgm && typeof window.SCPBgm.playSfx === 'function') {
+      window.SCPBgm.playSfx('finish');
+    }
 
     let viewW = 1;
     let viewH = 1;

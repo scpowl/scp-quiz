@@ -1,0 +1,227 @@
+/* ==========================================================================
+   SCP QUIZ ROYALE — REALISTIC 3D PARTY CRACKER & FOIL CONFETTI CELEBRATION
+   Pure SVG + True CSS 3D double-sided paper/foil physics (zero flat Canvas look).
+   Animates composite-only properties (transform, opacity) for silky 60/120fps.
+   ========================================================================== */
+
+/* Dual depth planes mounted inside .result-stage .stage-world:
+   - .win-cracker-plane-back  (z-index: 9)  behind hero art & buttons
+   - .win-cracker-plane-front (z-index: 28) in front of hero art & frame */
+.win-cracker-plane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 1050px;
+  perspective-origin: 50% 42%;
+  contain: layout style;
+}
+
+.win-cracker-plane-back {
+  z-index: 9;
+}
+
+.win-cracker-plane-front {
+  z-index: 28;
+}
+
+/* ==========================================================================
+   PARTY CRACKER CONES (Bottom-Left & Bottom-Right Illustrated 3D-Shaded SVGs)
+   ========================================================================== */
+.wc-popper-anchor {
+  position: absolute;
+  bottom: -1%;
+  width: clamp(72px, 9.8cqw, 142px);
+  aspect-ratio: 180 / 220;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.result-stage[data-device="mobile"] .wc-popper-anchor {
+  bottom: 0;
+  width: clamp(68px, calc(var(--card-u, 1cqw) * 23.5), 126px);
+}
+
+.wc-popper-left {
+  left: 0;
+  transform-origin: 18% 88%;
+}
+
+.wc-popper-right {
+  right: 0;
+  transform-origin: 82% 88%;
+}
+
+.wc-popper-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 84%;
+  will-change: transform;
+}
+
+.wc-popper-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(15, 22, 54, 0.24));
+}
+
+/* Mirror right popper cleanly */
+.wc-popper-right .wc-popper-svg {
+  transform: scaleX(-1);
+}
+
+/* Muzzle Star Flash (brief golden-white ignition burst at cone rim) */
+.wc-muzzle-flash {
+  position: absolute;
+  top: -12%;
+  left: 34%;
+  width: 96%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transform: translate3d(-50%, -50%, 0) scale(0.35);
+  will-change: transform, opacity;
+}
+
+.wc-popper-right .wc-muzzle-flash {
+  left: 66%;
+}
+
+.wc-muzzle-flash svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Soft Translucent Paper-Dust / Celebration Puff Clouds */
+.wc-smoke-puff {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--puff-size, 44px);
+  height: var(--puff-size, 44px);
+  margin-left: calc(var(--puff-size, 44px) * -0.5);
+  margin-top: calc(var(--puff-size, 44px) * -0.5);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 42% 38%,
+    rgba(255, 252, 240, 0.72) 0%,
+    rgba(246, 236, 206, 0.42) 38%,
+    rgba(220, 212, 194, 0.14) 70%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   CURLED HELICAL FOIL STREAMERS (Realistic Twisted SVG Ribbons)
+   ========================================================================== */
+.wc-streamer-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--st-w, 128px);
+  height: var(--st-h, 30px);
+  margin-left: calc(var(--st-w, 128px) * -0.5);
+  margin-top: calc(var(--st-h, 30px) * -0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.wc-streamer-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(15, 22, 56, 0.20));
+}
+
+.win-cracker-plane-back .wc-streamer-svg {
+  filter: drop-shadow(0 2px 2px rgba(15, 22, 56, 0.12));
+}
+
+/* ==========================================================================
+   TRUE 3D DOUBLE-SIDED PAPER & METALLIC-FOIL CONFETTI PIECES
+   Front face = rich metallic foil / satin with specular crease highlight
+   Back face  = matte cream / brushed silver paper underside (rotateY(180deg))
+   ========================================================================== */
+.wc-confetti-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cf-w, 18px);
+  height: var(--cf-h, 12px);
+  margin-left: calc(var(--cf-w, 18px) * -0.5);
+  margin-top: calc(var(--cf-h, 12px) * -0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.wc-confetti-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.wc-confetti-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.wc-confetti-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wc-confetti-back {
+  transform: rotateY(180deg);
+}
+
+/* Crisp tactile paper cast-shadow on foreground pieces so gold/cream pops on white paper */
+.win-cracker-plane-front .wc-confetti-card {
+  filter: drop-shadow(0 3px 3.5px rgba(14, 21, 52, 0.22));
+}
+
+/* Subtle atmospheric softness for background-plane pieces behind the King/Joker */
+.win-cracker-plane-back .wc-confetti-card {
+  filter: drop-shadow(0 1.5px 2px rgba(14, 21, 52, 0.12));
+}
+
+/* Reduced Motion Fallback: static gentle celebratory fade (no rapid burst) */
+.win-cracker-reduced-still {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+.win-cracker-reduced-still.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-popper-anchor,
+  .wc-muzzle-flash,
+  .wc-smoke-puff {
+    display: none !important;
+  }
+}

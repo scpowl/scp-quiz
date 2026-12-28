@@ -32,9 +32,9 @@
     },
     {
       key: 'maxEndless',
-      label: 'MAXエンドレス問題数',
+      label: 'MAXエンドレス正解数',
       icon: './home/assets/stats/svg/icon_max_endless.svg',
-      alt: 'MAXエンドレス問題数アイコン'
+      alt: 'MAXエンドレス正解数アイコン'
     }
   ];
 
@@ -214,6 +214,7 @@
             <button type="button" class="menu-tab" role="tab" id="tab-history" data-tab="history" aria-selected="false" tabindex="-1">履歴</button>
             <button type="button" class="menu-tab" role="tab" id="tab-save" data-tab="save" aria-selected="false" tabindex="-1">セーブ</button>
             <button type="button" class="menu-tab" role="tab" id="tab-settings" data-tab="settings" aria-selected="false" tabindex="-1">設定</button>
+            <button type="button" class="menu-tab" role="tab" id="tab-license" data-tab="license" aria-selected="false" tabindex="-1">ライセンス</button>
           </div>
         </div>
 
@@ -327,6 +328,46 @@
               </div>
 
               <p class="settings-feedback" id="settings-feedback" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <!-- Tab 5: ライセンス (固定クレジットセクション + 記事別ライセンス一覧) -->
+          <div class="menu-panel" role="tabpanel" id="panel-license" aria-labelledby="tab-license" hidden="until-found">
+            <div class="menu-panel-inner">
+              <section class="license-fixed-credits" aria-label="SCP財団全般のクレジットと使用素材">
+                <div class="license-credit-block">
+                  <h2 class="license-credit-heading">■ SCP財団全般のクレジット</h2>
+                  <dl class="license-credit-dl">
+                    <div class="license-credit-line"><dt>タイトル:</dt><dd>SCP財団</dd></div>
+                    <div class="license-credit-line"><dt>著者:</dt><dd>SCP財団</dd></div>
+                    <div class="license-credit-line"><dt>ソース:</dt><dd><a class="history-license-link" href="https://scp-jp.wikidot.com/" target="_blank" rel="noopener noreferrer">https://scp-jp.wikidot.com/</a></dd></div>
+                    <div class="license-credit-line"><dt>ライセンス:</dt><dd><a class="history-license-cc-link" href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></dd></div>
+                  </dl>
+                </div>
+                <div class="license-credit-block license-credit-block--assets">
+                  <h2 class="license-credit-heading">■ 使用素材</h2>
+                  <p class="license-credit-text">効果音提供<br>オトロジック（<a class="history-license-link" href="https://otologic.jp/" target="_blank" rel="noopener noreferrer">https://otologic.jp/</a>）<br><a class="history-license-link" href="http://notanomori.net/" target="_blank" rel="noopener noreferrer">ノタの森</a></p>
+                </div>
+              </section>
+
+              <div class="license-catalog-toolbar">
+                <input type="search" id="license-search-input" class="license-search-input" placeholder="記事名・著者名で検索" aria-label="ライセンス一覧を検索" autocomplete="off" />
+                <span class="history-count" id="license-count" aria-live="polite">0件</span>
+              </div>
+
+              <div class="history-scroll-area license-scroll-area" id="license-scroll-area" tabindex="0" role="region" aria-label="SCP記事ライセンス一覧">
+                <ul class="license-catalog-list" id="menu-license-list"></ul>
+              </div>
+
+              <nav class="history-pager" id="license-pager" aria-label="ライセンス一覧ページ送り" hidden>
+                <button type="button" class="pager-btn" id="license-prev" aria-label="前のページ">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="10.5 3.5 5.5 8 10.5 12.5" /></svg>
+                </button>
+                <span class="pager-info" id="license-page-info" aria-live="polite">1 / 1</span>
+                <button type="button" class="pager-btn" id="license-next" aria-label="次のページ">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="5.5 3.5 10.5 8 5.5 12.5" /></svg>
+                </button>
+              </nav>
             </div>
           </div>
         </div>
@@ -619,6 +660,40 @@
           const markSVG = item.ok
             ? `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>`
             : `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg>`;
+          const lic = typeof global.lookupQuestionLicense === 'function'
+            ? global.lookupQuestionLicense(item)
+            : null;
+          let licenseHTML = '';
+          if (lic) {
+            const safeUrl = /^https?:\/\//i.test(String(lic.url || '')) ? lic.url : '';
+            const titleNode = safeUrl
+              ? `<a class="history-license-link" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(lic.title || '')}</a>`
+              : `<span class="history-license-val">${escapeHTML(lic.title || '')}</span>`;
+            licenseHTML = `
+              <details class="history-license">
+                <summary class="history-license-summary">
+                  <svg class="history-license-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                    <polyline points="5.5 3.5 10.5 8 5.5 12.5" />
+                  </svg>
+                  <span>ライセンス表示</span>
+                </summary>
+                <div class="history-license-body">
+                  <div class="history-license-row">
+                    <span class="history-license-key">記事</span>
+                    ${titleNode}
+                  </div>
+                  <div class="history-license-row">
+                    <span class="history-license-key">著者</span>
+                    <span class="history-license-val">${escapeHTML(lic.author || '')}</span>
+                  </div>
+                  <div class="history-license-row">
+                    <span class="history-license-key">表記</span>
+                    <a class="history-license-cc-link" href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener noreferrer">${escapeHTML(lic.license || 'CC BY-SA 3.0')}</a>
+                  </div>
+                </div>
+              </details>
+            `;
+          }
           return `
             <li class="history-card">
               <div class="history-card-top">
@@ -640,6 +715,7 @@
                   <span class="history-ans-correct">${escapeHTML(item.ans || '')}</span>
                 </span>
               </div>
+              ${licenseHTML}
             </li>
           `;
         }).join('');
@@ -680,6 +756,89 @@
       renderHistory();
     });
 
+    // ======================================================================
+    // License Catalog Rendering (SCP_LICENSES_LIST with Search & Pagination)
+    // ======================================================================
+    const LICENSE_PER_PAGE = 40;
+    let licenseQuery = '';
+    let licensePage = 1;
+    const licenseSearchEl = rootEl.querySelector('#license-search-input');
+    const licenseCountEl = rootEl.querySelector('#license-count');
+    const licenseScrollEl = rootEl.querySelector('#license-scroll-area');
+    const licenseListEl = rootEl.querySelector('#menu-license-list');
+    const licensePagerEl = rootEl.querySelector('#license-pager');
+    const licensePageInfoEl = rootEl.querySelector('#license-page-info');
+    const licensePrevBtn = rootEl.querySelector('#license-prev');
+    const licenseNextBtn = rootEl.querySelector('#license-next');
+
+    function renderLicenseCatalog() {
+      if (!licenseListEl) return;
+      const allEntries = Array.isArray(global.SCP_LICENSES_LIST) ? global.SCP_LICENSES_LIST : [];
+      const q = licenseQuery.trim().toLowerCase();
+      const filtered = q
+        ? allEntries.filter((e) =>
+            String(e.title || '').toLowerCase().includes(q) ||
+            String(e.author || '').toLowerCase().includes(q)
+          )
+        : allEntries;
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / LICENSE_PER_PAGE));
+      licensePage = Math.min(licensePage, totalPages);
+      const start = (licensePage - 1) * LICENSE_PER_PAGE;
+      const pageItems = filtered.slice(start, start + LICENSE_PER_PAGE);
+
+      if (licenseCountEl) licenseCountEl.textContent = `${filtered.length}件`;
+
+      if (pageItems.length === 0) {
+        licenseListEl.innerHTML = `<li class="history-empty" style="list-style:none;padding:22px 12px;text-align:center;color:rgba(255,255,255,0.52);font-size:12.5px;">該当するライセンス情報はありません。</li>`;
+      } else {
+        licenseListEl.innerHTML = pageItems.map((entry) => {
+          const safeUrl = /^https?:\/\//i.test(String(entry.url || '')) ? entry.url : '';
+          const titleNode = safeUrl
+            ? `<a class="history-license-link" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(entry.title || '')}</a>`
+            : `<span class="history-license-val">${escapeHTML(entry.title || '')}</span>`;
+          return `
+            <li class="license-catalog-item">
+              <div class="license-catalog-title">${titleNode}</div>
+              <div class="license-catalog-meta">
+                <span class="license-catalog-author">著者: ${escapeHTML(entry.author || '')}</span>
+                <a class="history-license-cc-link" href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener noreferrer">${escapeHTML(entry.license || 'CC BY-SA 3.0')}</a>
+              </div>
+            </li>
+          `;
+        }).join('');
+      }
+
+      if (licensePagerEl) licensePagerEl.hidden = totalPages <= 1;
+      if (licensePageInfoEl) licensePageInfoEl.textContent = `${licensePage} / ${totalPages}`;
+      if (licensePrevBtn) licensePrevBtn.disabled = licensePage <= 1;
+      if (licenseNextBtn) licenseNextBtn.disabled = licensePage >= totalPages;
+      if (licenseScrollEl) licenseScrollEl.scrollTop = 0;
+    }
+
+    if (licenseSearchEl) {
+      licenseSearchEl.addEventListener('input', () => {
+        licenseQuery = licenseSearchEl.value || '';
+        licensePage = 1;
+        renderLicenseCatalog();
+      });
+    }
+    if (licensePrevBtn) {
+      licensePrevBtn.addEventListener('click', () => {
+        if (licensePage > 1) {
+          licensePage -= 1;
+          renderLicenseCatalog();
+        }
+      });
+    }
+    if (licenseNextBtn) {
+      licenseNextBtn.addEventListener('click', () => {
+        licensePage += 1;
+        renderLicenseCatalog();
+      });
+    }
+
+    renderLicenseCatalog();
     refreshRecords();
 
     // ======================================================================

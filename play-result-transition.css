@@ -1293,6 +1293,10 @@
   height: 4.70%;
 }
 
+.detail-stage[data-device="mobile"].has-medals[data-mode="stage5"] .detail-new-best {
+  top: 36.20%;
+}
+
 .detail-stage[data-device="mobile"].has-medals .detail-right-col {
   top: 43.40%;
 }

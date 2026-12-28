@@ -29,75 +29,13 @@
     correct:            { file: 'correct.mp3',            volume: 0.72 },
     wrong:              { file: 'wrong.mp3',              volume: 0.72 },
     pass:               { file: 'pass.mp3',               volume: 0.78 },
-    tap:                { file: 'tap.mp3',                volume: 0.52, voices: 3 },
+    finish:             { file: 'finish.wav',             volume: 0.30 },
+    cracker:            { file: 'cracker.mp3',            volume: 0.86 },
+    cheer:              { file: 'cheer.mp3',              volume: 0.50 },
     stage5_flame:       { file: 'stage5-flame.mp3',       volume: 0.80 },
     stage5_flame_burst: { file: 'stage5-flame-short.mp3', volume: 0.82 },
     stage5_impact:      { file: 'stage5-impact.mp3',      volume: 0.90 },
   });
-
-  const TAP_TARGET_SELECTOR = [
-    'button:not(:disabled)',
-    'a[href]',
-    '[role="button"]:not([aria-disabled="true"])',
-    '[role="tab"]',
-    'input[type="checkbox"]:not(:disabled)',
-    'input[type="radio"]:not(:disabled)',
-    'label.setting-row',
-    'label.lounge-card-btn',
-    'label.lounge-chip-btn',
-    '.lounge-card',
-    '.lounge-chip',
-    '.intro-title-screen',
-  ].join(', ');
-
-  function bindGlobalTapSfx(playTapFn) {
-    let lastTapTs = 0;
-    document.addEventListener('click', (e) => {
-      if (!e.isTrusted) return;
-      const target = e.target && e.target.closest ? e.target.closest(TAP_TARGET_SELECTOR) : null;
-      if (!target) return;
-      if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
-
-      // Skip PASS button (dedicated pass.mp3 plays immediately)
-      if (target.id === 'btn-pass-question') return;
-
-      // Skip Submit button when submitting a non-empty answer (correct/wrong SFX plays immediately)
-      if (target.id === 'btn-submit-answer') {
-        const inputEl = document.getElementById('quiz-input');
-        if (inputEl && inputEl.value.trim().length > 0) return;
-      }
-
-      // Skip tapping inactive/unready Title screen
-      if (target.classList.contains('intro-title-screen')) {
-        if (target.getAttribute('aria-hidden') === 'true') return;
-        const tapHint = target.querySelector('#intro-tap-start');
-        if (tapHint && !tapHint.classList.contains('is-visible')) return;
-      }
-
-      // Sound Gate screen: never play tap on OFF selection or GO while OFF is selected
-      if (target.id === 'intro-btn-sound-off') return;
-      if (target.id === 'intro-btn-go') {
-        const onBtn = document.getElementById('intro-btn-sound-on');
-        if (onBtn && !onBtn.classList.contains('active')) return;
-      }
-
-      // Settings Sound switch: skip tap when turning sound OFF
-      if (target.id === 'setting-sound' && !target.checked) return;
-      if (target.matches && target.matches('label.setting-row[for="setting-sound"]')) {
-        const cb = document.getElementById('setting-sound');
-        if (cb && cb.checked) return;
-      }
-
-      const now = performance.now();
-      if (now - lastTapTs < 85) return;
-      lastTapTs = now;
-
-      const forcePreview =
-        target.id === 'intro-btn-sound-on' ||
-        (target.id === 'intro-btn-go' && Boolean(document.getElementById('intro-btn-sound-on')?.classList.contains('active')));
-      playTapFn(forcePreview);
-    }, true);
-  }
 
   const PLAY_TRACK_KEYS = new Set(['play_normal', 'play_calm', 'play_hard', 'play_stage5']);
 
@@ -391,10 +329,10 @@
       }
       if (trackKey === 'warning') {
         this.preloadSfx(['stage5_flame', 'stage5_flame_burst', 'stage5_impact']);
+      } else if (trackKey === 'win') {
+        this.preloadSfx(['cracker', 'cheer']);
       } else if (PLAY_TRACK_KEYS.has(trackKey)) {
-        this.preloadSfx(['correct', 'wrong', 'pass', 'tap']);
-      } else {
-        this.preloadSfx(['tap']);
+        this.preloadSfx(['correct', 'wrong', 'pass', 'finish', 'cracker', 'cheer']);
       }
       return this._ensurePlaying(trackKey, opts);
     }
@@ -545,10 +483,6 @@
 
   if (!isEmbedded) {
     window.SCPBgm = new BgmManager();
-    window.SCPBgm.preloadSfx(['tap']);
-    bindGlobalTapSfx((forcePreview) => {
-      window.SCPBgm.playSfx('tap', forcePreview ? { force: true } : undefined);
-    });
   } else {
     // Embedded child proxy: forwards BGM commands & audio-unlock gestures to parent shell
     window.SCPBgm = {
@@ -569,10 +503,6 @@
       setDucked() {},
       getState() { return { delegatedToParent: true }; },
     };
-
-    bindGlobalTapSfx(() => {
-      window.SCPBgm.playSfx('tap');
-    });
 
     const forwardUnlock = () => {
       try { window.parent.postMessage({ type: 'scp-audio-unlock' }, '*'); } catch (_) {}

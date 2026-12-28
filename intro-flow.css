@@ -242,43 +242,6 @@
   border-radius: 8px;
 }
 
-.intro-sound-license {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(16px, env(safe-area-inset-bottom, 16px));
-  padding: 0 16px;
-  text-align: center;
-  font-size: clamp(11px, 2.8cqw, 13px);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  line-height: 1.5;
-  color: rgba(216, 220, 228, 0.72);
-  pointer-events: auto;
-}
-
-.intro-layer[data-device="pc"] .intro-sound-license {
-  font-size: clamp(12px, 1.05cqw, 14px);
-  bottom: max(18px, 2.6cqh);
-}
-
-.intro-license-link {
-  color: rgba(236, 240, 248, 0.86);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  transition: color 0.16s ease, opacity 0.16s ease;
-}
-
-.intro-license-link:hover {
-  color: #ffffff;
-}
-
-.intro-license-link:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.75);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
 /* ==========================================================================
    SCREEN 2: RENOVATED TITLE SCREEN (新タイトル.html + PlayCurtainTransition)
    ========================================================================== */

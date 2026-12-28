@@ -80,9 +80,43 @@
     '激難': 0.15,
   });
 
+  // Dynamic Endless Mode (Stage 4) difficulty progression:
+  // - Q1..Q5:   100% 低
+  // - Q6..Q10:  50% 低 / 50% 中
+  // - Q11..Q25: Logarithmic curve from (70/20/9/1%) at Q11 to (10/45/40/5%) at Q25
+  // - Q26+:     20% 低 / 40% 中 / 25% 難 / 15% 激難
+  //             (if 低 appeared >=2 times consecutively, override strictly to 50% 難 / 50% 激難!)
+  const ENDLESS_RAMP_START = Object.freeze({ '低': 0.70, '中': 0.20, '難': 0.09, '激難': 0.01 });
+  const ENDLESS_RAMP_END   = Object.freeze({ '低': 0.10, '中': 0.45, '難': 0.40, '激難': 0.05 });
+  const ENDLESS_STREAK_OVERRIDE = Object.freeze({ '難': 0.50, '激難': 0.50 });
+
+  function getEndlessDifficultyWeights(qNum, consecutiveLowCount = 0) {
+    const n = Math.max(1, Math.floor(Number(qNum) || 1));
+    if (n <= 5) {
+      return { '低': 1.0 };
+    }
+    if (n <= 10) {
+      return { '低': 0.50, '中': 0.50 };
+    }
+    if (n <= 25) {
+      // Logarithmic growth curve: t = ln(1 + (n - 11)) / ln(1 + 14) = ln(n - 10) / ln(15)
+      const t = Math.log(n - 10) / Math.log(15);
+      return {
+        '低': ENDLESS_RAMP_START['低'] + (ENDLESS_RAMP_END['低'] - ENDLESS_RAMP_START['低']) * t,
+        '中': ENDLESS_RAMP_START['中'] + (ENDLESS_RAMP_END['中'] - ENDLESS_RAMP_START['中']) * t,
+        '難': ENDLESS_RAMP_START['難'] + (ENDLESS_RAMP_END['難'] - ENDLESS_RAMP_START['難']) * t,
+        '激難': ENDLESS_RAMP_START['激難'] + (ENDLESS_RAMP_END['激難'] - ENDLESS_RAMP_START['激難']) * t,
+      };
+    }
+    if (consecutiveLowCount >= 2) {
+      return ENDLESS_STREAK_OVERRIDE;
+    }
+    return STAGE4_ALL_DIFF_WEIGHTS;
+  }
+
   const STAGES = [
     { id: 1, label: 'STAGE 1', name: 'ジャック・カルテット', targetCorrect: 5,  questionCount: 5,  difficulties: ['低'], difficultyWeights: null },
-    { id: 2, label: 'STAGE 2', name: 'クイーン・ティータイム', targetCorrect: 10, questionCount: 10, difficulties: ['低', '中'], difficultyWeights: { '低': 0.60, '中': 0.40 } },
+    { id: 2, label: 'STAGE 2', name: 'クイーン・ティータイム', targetCorrect: 5,  questionCount: 5,  difficulties: ['低', '中'], difficultyWeights: { '低': 0.50, '中': 0.50 } },
     { id: 3, label: 'STAGE 3', name: 'ロイヤル・フラッシュ', targetCorrect: 5,  questionCount: 5,  difficulties: ['中', '難', '激難'], difficultyWeights: { '中': 0.50, '難': 0.30, '激難': 0.20 } },
     { id: 4, label: 'STAGE 4', name: 'オール・イン: ジョーカー', targetCorrect: null, questionCount: 20, difficulties: null, difficultyWeights: STAGE4_ALL_DIFF_WEIGHTS },
   ];
@@ -187,7 +221,7 @@
     return `${m}/${d} ${h}:${min}`;
   }
 
-  function persistQuizAnswerRecord({ question, userAnswer, correctAnswer, isCorrect, isEndless, answeredCount }) {
+  function persistQuizAnswerRecord({ questionId, question, userAnswer, correctAnswer, isCorrect, isEndless, answeredCount, correctCount }) {
     try {
       // 1. Update cumulative stats
       let stats = { maxStreak: 0, currentStreak: 0, totalAnswers: 0, totalCorrect: 0, maxEndless: 0 };
@@ -212,8 +246,10 @@
       } else {
         stats.currentStreak = 0;
       }
-      if (isEndless && answeredCount > stats.maxEndless) {
-        stats.maxEndless = answeredCount;
+      // Endless mode best record tracks total correct answers (総正解数), NOT total questions asked!
+      const endlessCorrect = Math.max(0, Number(correctCount) || 0);
+      if (isEndless && isCorrect && endlessCorrect > stats.maxEndless) {
+        stats.maxEndless = endlessCorrect;
       }
       window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
 
@@ -225,6 +261,7 @@
         if (Array.isArray(parsedH)) history = parsedH;
       }
       history.unshift({
+        qid: questionId ? String(questionId) : '',
         time: formatHistoryTimestamp(),
         ok: Boolean(isCorrect),
         q: String(question || ''),
@@ -995,6 +1032,67 @@
       return deck.slice(0, targetCount);
     }
 
+    function buildEndlessDeck(count = 50, startQNum = 1, initialConsecutiveLow = 0, excludeIds = null) {
+      const targetCount = Math.max(1, Number(count) || 50);
+      const bank = getQuestionBank();
+      const allDiffs = ['低', '中', '難', '激難'];
+      const pools = new Map();
+      allDiffs.forEach((diff) => {
+        const fullPool = bank.filter((item) => item.difficulty === diff);
+        const unusedPool = excludeIds && excludeIds.size > 0
+          ? fullPool.filter((item) => !excludeIds.has(item.id))
+          : fullPool;
+        if (fullPool.length > 0) {
+          pools.set(diff, {
+            diff,
+            fullPool,
+            queue: shuffle(unusedPool.length > 0 ? unusedPool : fullPool),
+          });
+        }
+      });
+
+      const deck = [];
+      let consecutiveLowCount = Math.max(0, Number(initialConsecutiveLow) || 0);
+
+      for (let i = 0; i < targetCount; i++) {
+        const qNum = startQNum + i;
+        const weights = getEndlessDifficultyWeights(qNum, consecutiveLowCount);
+        const entries = Object.entries(weights)
+          .filter(([diff, w]) => Number.isFinite(w) && w > 0 && pools.has(diff))
+          .map(([diff, weight]) => ({ bucket: pools.get(diff), weight }));
+
+        if (entries.length === 0) {
+          const fallback = shuffle(bank);
+          if (fallback.length > 0) deck.push(fallback[0]);
+          continue;
+        }
+
+        const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
+        let roll = Math.random() * totalWeight;
+        let chosen = entries[entries.length - 1].bucket;
+        for (const entry of entries) {
+          roll -= entry.weight;
+          if (roll <= 0) {
+            chosen = entry.bucket;
+            break;
+          }
+        }
+
+        if (chosen.queue.length === 0) {
+          chosen.queue = shuffle(chosen.fullPool);
+        }
+        const picked = chosen.queue.pop();
+        deck.push(picked);
+        if (picked && picked.difficulty === '低') {
+          consecutiveLowCount += 1;
+        } else {
+          consecutiveLowCount = 0;
+        }
+      }
+
+      return { deck, consecutiveLowCount };
+    }
+
     function updateGoalGauge(pulseCrown = false) {
       const bar = $('hud-goal-bar');
       const prog = $('quiz-goal-progress');
@@ -1077,6 +1175,7 @@
     function applyPlayModeUI() {
       stageEl.classList.toggle('is-lounge-play', session.isLounge);
       stageEl.classList.toggle('is-endless-play', session.isEndless);
+      document.body.classList.toggle('is-stage4-play', session.isEndless);
       stageEl.classList.toggle('is-hardcore-play', gameSettings.hardcore && !session.isLounge);
       stageEl.classList.toggle('has-goal-gauge', !session.isLounge && !session.isEndless);
       const loungePill = $('hud-lounge-pill');
@@ -1525,12 +1624,14 @@
       session.results[session.index] = 'wrong';
       if (q) {
         persistQuizAnswerRecord({
+          questionId: q.id,
           question: q.question,
           userAnswer: '時間切れ',
           correctAnswer: q.answer,
           isCorrect: false,
           isEndless: session.isEndless,
           answeredCount: session.answeredCount,
+          correctCount: session.correctCount,
         });
         syncRecordsToHomeIframe();
       }
@@ -1572,7 +1673,7 @@
       }
     }
 
-    function triggerCutin({ isCorrect, sub = '', isPass = false, badgeText = '', onDone }) {
+    function triggerCutin({ isCorrect, sub = '', isPass = false, isBestUpdate = false, badgeText = '', onDone }) {
       const CutinEngine = window.PlayCutins && window.PlayCutins.CutinEngine;
       if (!CutinEngine) {
         if (onDone) onDone();
@@ -1587,7 +1688,7 @@
       const hud = $('cutin-meta-hud');
       const badge = $('cutin-badge');
       const subEl = $('cutin-sub');
-      const modeName = isPass ? 'pass' : (isCorrect ? 'correct' : 'wrong');
+      const modeName = isPass ? 'pass' : (isBestUpdate ? 'best' : (isCorrect ? 'correct' : 'wrong'));
       const plan = (CutinEngine.PLAN && CutinEngine.PLAN[modeName]) || { duration: 1.2, hudReveal: 0.35 };
       const dur = typeof CutinEngine.getDuration === 'function' ? CutinEngine.getDuration(modeName) : plan.duration;
       const hudReveal = typeof CutinEngine.getHudReveal === 'function' ? CutinEngine.getHudReveal(modeName) : plan.hudReveal;
@@ -1812,7 +1913,21 @@
       session.targetCorrect = isStage5Endless ? null : stageMeta.targetCorrect;
       session.stage5PassUsed = 0;
       session.stage5PassCooldown = false;
-      session.deck = buildDeck(initialBufferCount, stageMeta.difficulties, stageMeta.difficultyWeights);
+      // Best-update cut-in eligibility for Stage 4 Endless:
+      // Disabled on first-ever Endless play (no prior 'stage:4' record) OR prior best < 5 correct answers!
+      const prevEndlessRec = isStage5Endless ? loadBestRecords()['stage:4'] : null;
+      const prevEndlessBestCorrect = prevEndlessRec ? Math.max(0, Number(prevEndlessRec.correct) || 0) : 0;
+      session.endlessBestCutinEligible = Boolean(isStage5Endless && prevEndlessRec && prevEndlessBestCorrect >= 5);
+      session.endlessBaselineBest = prevEndlessBestCorrect;
+      session.endlessBestCutinShown = false;
+      session.endlessConsecutiveLow = 0;
+      if (isStage5Endless) {
+        const built = buildEndlessDeck(initialBufferCount, 1, 0);
+        session.deck = built.deck;
+        session.endlessConsecutiveLow = built.consecutiveLowCount;
+      } else {
+        session.deck = buildDeck(initialBufferCount, stageMeta.difficulties, stageMeta.difficultyWeights);
+      }
       session.results = new Array(session.deck.length).fill(null);
       session.index = 0;
       session.answeredCount = 0;
@@ -1908,13 +2023,13 @@
     function advanceQuestion() {
       session.index += 1;
       if (session.isEndless) {
-        // Stage 4 Endless: keep appending fresh weighted questions until hearts hit 0!
+        // Stage 4 Endless: dynamically continue difficulty progression & consecutive-low override across batches!
         if (session.index >= session.deck.length) {
-          const stageMeta = getStageMeta(currentStageId);
           const seenIds = new Set(session.deck.map((q) => q && q.id).filter(Boolean));
-          const more = buildDeck(50, stageMeta.difficulties, stageMeta.difficultyWeights, seenIds);
-          session.deck.push(...more);
-          session.results.push(...new Array(more.length).fill(null));
+          const built = buildEndlessDeck(50, session.deck.length + 1, session.endlessConsecutiveLow || 0, seenIds);
+          session.endlessConsecutiveLow = built.consecutiveLowCount;
+          session.deck.push(...built.deck);
+          session.results.push(...new Array(built.deck.length).fill(null));
         }
         loadQuestion(180);
         return;
@@ -1979,12 +2094,14 @@
         }
         session.results[session.index] = 'correct';
         persistQuizAnswerRecord({
+          questionId: q.id,
           question: q.question,
           userAnswer: rawInput.trim(),
           correctAnswer: q.answer,
           isCorrect: true,
           isEndless: session.isEndless,
           answeredCount: session.answeredCount,
+          correctCount: session.correctCount,
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
@@ -1996,8 +2113,19 @@
         const reachedStageGoal = !session.isLounge && !session.isEndless
           && session.targetCorrect && session.correctCount >= session.targetCorrect;
 
+        const shouldShowBestUpdateCutin = Boolean(
+          session.isEndless
+          && session.endlessBestCutinEligible
+          && !session.endlessBestCutinShown
+          && session.correctCount > session.endlessBaselineBest
+        );
+        if (shouldShowBestUpdateCutin) {
+          session.endlessBestCutinShown = true;
+        }
+
         triggerCutin({
           isCorrect: true,
+          isBestUpdate: shouldShowBestUpdateCutin,
           sub: formatAnswerCutinSub(q),
           badgeText: '',
           onDone: () => {
@@ -2021,12 +2149,14 @@
         }
         session.results[session.index] = 'wrong';
         persistQuizAnswerRecord({
+          questionId: q.id,
           question: q.question,
           userAnswer: 'パス',
           correctAnswer: q.answer,
           isCorrect: false,
           isEndless: session.isEndless,
           answeredCount: session.answeredCount,
+          correctCount: session.correctCount,
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
@@ -2053,12 +2183,14 @@
         }
         session.results[session.index] = 'wrong';
         persistQuizAnswerRecord({
+          questionId: q.id,
           question: q.question,
           userAnswer: rawInput.trim(),
           correctAnswer: q.answer,
           isCorrect: false,
           isEndless: session.isEndless,
           answeredCount: session.answeredCount,
+          correctCount: session.correctCount,
         });
         syncRecordsToHomeIframe();
         updateProgressHUD();
@@ -2197,8 +2329,8 @@
               scoreText: `${session.correctCount} / ${totalAnswered}`,
               passCount: session.passCount,
               passRatePct: passRateS4,
-              noHintClear: false,
-              oneLifeClear: false,
+              noHintClear: !session.usedOneCharHint,
+              oneLifeClear: Boolean(session.startedOneLife),
               heartsLeft: session.hearts,
               maxHearts: session.maxHearts || getMaxHearts(),
               timeText: formatTime(session.elapsedSeconds),
@@ -2716,30 +2848,51 @@
     }
 
     // Receive settings updates, device switch requests, Tutorial, Lounge, and PLAY clicks from embedded Home Screen
+    // First-visit PLAY tutorial prompt abolished — launch directly!
     const handlePlayLaunchRequest = (launchGame) => {
-      if (tutorial && !tutorial.hasSeen('play')) {
-        tutorial.promptTutorialConfirm('play').then((accepted) => {
-          tutorial.markSeen('play');
-          if (accepted) {
-            tutorial.open({
-              mode: 'play',
-              onPlayConfirm: launchGame,
-            });
-          } else {
-            launchGame();
-          }
-        });
-        return;
-      }
       launchGame();
     };
 
-    // Stage 5 First-Unlock Cinematic Coordinator (Stage 4 Victory -> Immediate Unlock Persistence ->
-    // FINISH -> Fade Out -> Fade In WARNING! + 10s Boss Unlock -> Fade to Stage 4 WIN Screen!)
+    // Stage 4 First-Unlock Cinematic Coordinator (Stage 3 Victory -> Immediate Unlock Persistence ->
+    // FINISH -> Fade Out -> Fade In WARNING! + 10s Boss Unlock -> Fade to Stage 3 WIN Screen!)
     let isStage5UnlockAnimating = false;
     let stage5UnlockFallbackTimer = 0;
     let stage5UnlockCompleteCb = null;
     let pendingStage4WinPayload = null;
+    let unlockInputShieldEl = null;
+
+    function setUnlockInputShield(active) {
+      if (active) {
+        if (!unlockInputShieldEl) {
+          const shield = document.createElement('div');
+          shield.id = 'stage4-unlock-input-shield';
+          shield.setAttribute('aria-hidden', 'true');
+          shield.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:all;touch-action:none;background:transparent;cursor:default;';
+          document.body.appendChild(shield);
+          unlockInputShieldEl = shield;
+        }
+        if (stageEl) stageEl.inert = true;
+        if (resultTransition && resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = true;
+        if (resultTransition && resultTransition.hostEl) resultTransition.hostEl.inert = true;
+      } else {
+        if (unlockInputShieldEl) {
+          unlockInputShieldEl.remove();
+          unlockInputShieldEl = null;
+        }
+        if (stageEl) stageEl.inert = false;
+        if (resultTransition && resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = false;
+        if (resultTransition && resultTransition.hostEl) resultTransition.hostEl.inert = false;
+      }
+    }
+
+    function blockUnlockInputEvent(e) {
+      if (!isStage5UnlockAnimating) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    ['keydown', 'pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach((evt) => {
+      document.addEventListener(evt, blockUnlockInputEvent, { capture: true, passive: false });
+    });
 
     function buildDefaultStage4WinPayload() {
       const meta = getStageMeta(3);
@@ -2758,25 +2911,17 @@
       };
     }
 
-    document.addEventListener('keydown', (e) => {
-      if (!isStage5UnlockAnimating) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }, true);
-
     function finishStage5UnlockLock() {
       if (!isStage5UnlockAnimating) return;
       isStage5UnlockAnimating = false;
       clearTimeout(stage5UnlockFallbackTimer);
       stage5UnlockFallbackTimer = 0;
+      setUnlockInputShield(false);
       setStage5Unlocked(true);
       if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
         try {
           resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-set-stage5-visible', visible: true }, '*');
         } catch (_) {}
-      }
-      if (resultTransition && resultTransition.homeLayerEl) {
-        resultTransition.homeLayerEl.inert = false;
       }
 
       const winPayload = pendingStage4WinPayload;
@@ -2811,7 +2956,7 @@
       transitionToStage4Win = true,
       onComplete,
     } = {}) {
-      // Always persist Stage 5 unlock immediately before starting the visual sequence!
+      // Always persist Stage 4 Joker unlock immediately before starting the visual sequence!
       setStage5Unlocked(true);
 
       const resolvedWinPayload = transitionToStage4Win
@@ -2829,6 +2974,7 @@
       session.active = false;
       session.isTransitioning = true;
       isStage5UnlockAnimating = true;
+      setUnlockInputShield(true);
       pendingStage4WinPayload = resolvedWinPayload;
       stage5UnlockCompleteCb = typeof onComplete === 'function' ? onComplete : null;
 
@@ -2838,7 +2984,7 @@
       if (passBtn) passBtn.disabled = true;
 
       const beginFadeToUnlockHome = () => {
-        // Guard against missing/broken iframe: still recover cleanly to Stage 4 WIN with Stage 5 unlocked!
+        // Guard against missing/broken iframe: still recover cleanly to Stage 3 WIN with Stage 4 unlocked!
         const iframeWin = resultTransition.homeIframe && resultTransition.homeIframe.contentWindow;
         if (!iframeWin) {
           finishStage5UnlockLock();
@@ -2848,13 +2994,12 @@
         try {
           resultTransition.runCurtainFade(
             () => {
-              // While obscured by dark curtain: switch directly to Home (Stage 1, Stage 5 visually hidden for reveal)
-              resultTransition.showHomeImmediate(1);
+              // While obscured by dark curtain: switch directly to Home WITHOUT triggering home BGM or clearing curtain/lock!
+              resultTransition.showHomeImmediate(1, { suppressBgm: true, keepCurtain: true, lockInput: true });
               if (window.SCPBgm) {
                 window.SCPBgm.setDucked(false);
                 window.SCPBgm.play('warning', { restart: true, fadeMs: 260 });
               }
-              if (resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = true;
               try {
                 iframeWin.postMessage({ type: 'scp-stage5-unlock-prepare' }, '*');
               } catch (_) {
@@ -2893,6 +3038,7 @@
         return;
       }
       if (e.data.type === 'scp-bgm-play') {
+        if (isStage5UnlockAnimating && e.data.track !== 'warning') return;
         if (window.SCPBgm && e.data.track) window.SCPBgm.play(e.data.track, e.data.opts || {});
         return;
       }
@@ -2928,22 +3074,15 @@
       }
       if (e.data.type === 'scp-start-tutorial') {
         if (tutorial && (!resultTransition || resultTransition.state === 'home')) {
+          tutorial.markSeen('home');
           tutorial.open({ mode: 'hub' });
         }
         return;
       }
       if (!resultTransition || resultTransition.state !== 'home') return;
       if (e.data.type === 'scp-lounge-clicked') {
-        if (tutorial && !tutorial.hasSeen('lounge')) {
-          tutorial.promptTutorialConfirm('lounge').then((accepted) => {
-            tutorial.markSeen('lounge');
-            if (accepted) {
-              tutorial.open({ mode: 'lounge' });
-            } else {
-              tutorial.sendHomeCmd({ action: 'openLoungeFade' }, false);
-            }
-          });
-        } else if (tutorial) {
+        // First-visit Lounge tutorial prompt abolished — open Lounge directly!
+        if (tutorial) {
           tutorial.sendHomeCmd({ action: 'openLoungeFade' }, false);
         } else if (resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
           resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-show-lounge' }, '*');
