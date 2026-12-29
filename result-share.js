@@ -59,39 +59,10 @@
     getCachedAssetImages();
   }
 
-  function buildResultUrl(data = {}) {
-    try {
-      const url = new URL(window.location.href);
-      url.search = '';
-      url.hash = '';
-      const mode = data.isLounge ? 'lounge' : (Number(data.stageId) === 4 ? 'stage5' : 'stage');
-      url.searchParams.set('result', '1');
-      url.searchParams.set('mode', mode);
-      if (mode === 'lounge') {
-        url.searchParams.set('diff', String(data.difficulty || 'easy').toLowerCase());
-      } else {
-        url.searchParams.set('stage', String(Math.max(1, Math.min(4, Number(data.stageId) || 1))));
-        if (mode === 'stage') {
-          url.searchParams.set('hearts', String(Math.max(0, Number(data.heartsLeft ?? 2))));
-          if (Number(data.maxHearts) === 1) {
-            url.searchParams.set('maxhearts', '1');
-          }
-        }
-      }
-      url.searchParams.set('correct', String(Math.max(0, Number(data.correctCount ?? 3))));
-      url.searchParams.set('total', String(Math.max(1, Number(data.totalCount ?? 4))));
-      const passRate = typeof data.passRatePct === 'number' && Number.isFinite(data.passRatePct)
-        ? Math.max(0, Math.min(100, Math.round(data.passRatePct)))
-        : 0;
-      url.searchParams.set('passrate', String(passRate));
-      url.searchParams.set('time', String(data.timeText || '00:42'));
-      url.searchParams.set('newbest', data.isNewBest ? '1' : '0');
-      if (data.noHintClear) url.searchParams.set('nohint', '1');
-      if (data.oneLifeClear) url.searchParams.set('onelife', '1');
-      return url.toString();
-    } catch (_) {
-      return window.location.href;
-    }
+  const FIXED_SHARE_URL = 'https://scpowl.github.io/scp-quiz-preview/';
+
+  function buildResultUrl() {
+    return FIXED_SHARE_URL;
   }
 
   function buildShareText(data = {}) {

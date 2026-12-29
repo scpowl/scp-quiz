@@ -1072,7 +1072,7 @@
       if (this.isInputLocked || this.state !== 'detail') return;
       const shareApi = window.ResultShare;
       const linkText = (targetEl && targetEl.textContent.trim())
-        || (shareApi ? shareApi.buildResultUrl(this.activeDetailData || {}) : window.location.href);
+        || (shareApi ? shareApi.buildResultUrl(this.activeDetailData || {}) : 'https://scpowl.github.io/scp-quiz-preview/');
       const ok = shareApi ? await shareApi.copyText(linkText) : false;
       this.reportShareFeedback(
         button,
@@ -1207,6 +1207,13 @@
       if (window.SCPBgm) window.SCPBgm.play('win');
     }
 
+    notifyHomeVisible() {
+      if (!this.homeIframe || !this.homeIframe.contentWindow) return;
+      try {
+        this.homeIframe.contentWindow.postMessage({ type: 'scp-home-visible' }, '*');
+      } catch (_) {}
+    }
+
     // Focus a specific stage card inside the embedded Home Screen iframe and ensure Lounge overlay is closed
     focusHomeStage(stageId) {
       if (!this.homeIframe || !this.homeIframe.contentWindow) return;
@@ -1255,6 +1262,7 @@
       this.homeLayerEl.inert = Boolean(lockInput);
       document.body.classList.remove('is-stage4-play');
       this.focusHomeStage(stageId);
+      this.notifyHomeVisible();
       if (this.onRequestHomeComplete) this.onRequestHomeComplete();
       if (!suppressBgm && window.SCPBgm) {
         window.SCPBgm.setDucked(false);
@@ -1334,6 +1342,7 @@
           this.homeLayerEl.classList.add('is-active');
           this.homeLayerEl.setAttribute('aria-hidden', 'false');
           this.homeLayerEl.inert = true;
+          this.notifyHomeVisible();
           this.focusHomeStage(this.currentStageId || 1);
           if (window.SCPBgm) {
             window.SCPBgm.setDucked(false);
@@ -1353,6 +1362,7 @@
       this.homeLayerEl.classList.add('is-active');
       this.homeLayerEl.setAttribute('aria-hidden', 'false');
       this.homeLayerEl.inert = false;
+      this.notifyHomeVisible();
       this.hostEl.classList.remove('is-mounted', 'is-interactive');
       this.hostEl.setAttribute('aria-hidden', 'true');
       this.resultStage.style.display = 'none';
@@ -1516,6 +1526,7 @@
           this.homeLayerEl.classList.remove('is-revealing', 'is-reduced-fade', 'is-faded-in');
           this.homeLayerEl.classList.add('is-active');
           this.homeLayerEl.setAttribute('aria-hidden', 'false');
+          this.notifyHomeVisible();
           if (this.onRequestHomeComplete) this.onRequestHomeComplete();
         },
         () => {

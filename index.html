@@ -1905,6 +1905,7 @@ body.is-production-home {
         }, { passive: true });
       }
 
+      let refreshFallbackVisuals = null;
       if (
         !CSS.supports('(animation-timeline: view()) and (animation-range: entry)') &&
         window.matchMedia('(prefers-reduced-motion: no-preference)').matches
@@ -1933,6 +1934,7 @@ body.is-production-home {
             anim.currentTime = progress * 1000;
           });
         };
+        refreshFallbackVisuals = tickFallback;
         track.addEventListener('scroll', tickFallback, { passive: true });
         window.addEventListener('resize', tickFallback);
         requestAnimationFrame(tickFallback);
@@ -2011,11 +2013,18 @@ body.is-production-home {
         const stIdx = Math.max(0, Math.min(getVisibleStageCount() - 1, Number(stageId || 1) - 1));
         scrollToSlide(stIdx, Boolean(instant));
         updateSnappedState(stIdx, false);
+        if (typeof refreshFallbackVisuals === 'function') {
+          requestAnimationFrame(refreshFallbackVisuals);
+        }
       }
 
       window.addEventListener('message', (e) => {
-        if (!e.data || e.data.type !== 'scp-focus-stage') return;
-        focusSpStage(e.data.stageId, true);
+        if (!e.data) return;
+        if (e.data.type === 'scp-focus-stage') {
+          focusSpStage(e.data.stageId, true);
+        } else if (e.data.type === 'scp-home-visible' && typeof refreshFallbackVisuals === 'function') {
+          requestAnimationFrame(refreshFallbackVisuals);
+        }
       });
 
       const menuApi = window.SCPMenu

@@ -102,6 +102,37 @@
 
   const STAGE5_UNLOCK_KEY = 'scp_quiz_stage5_unlocked_v1';
   const PROGRESS_STORAGE_KEY = 'scp_quiz_progress_v1';
+  const SETTINGS_STORAGE_KEY = 'scp_quiz_settings_v1';
+
+  function isOneLifeModeEnabled() {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return Boolean(parsed.hardcore);
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function buildInfoHeartsHTML(heartCount) {
+    const count = Math.max(1, Math.floor(Number(heartCount) || 1));
+    return Array.from({ length: count }, () =>
+      `<svg class="info-mini-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2C10.5 19.9 3 14.2 3 8.4C3 5.2 5.4 3 8.2 3C9.9 3 11.4 3.9 12 5.2C12.6 3.9 14.1 3 15.8 3C18.6 3 21 5.2 21 8.4C21 14.2 13.5 19.9 12 21.2Z" fill="currentColor"/></svg>`
+    ).join('');
+  }
+
+  function syncStageCardHearts(oneLifeOverride) {
+    const oneLife = typeof oneLifeOverride === 'boolean' ? oneLifeOverride : isOneLifeModeEnabled();
+    document.querySelectorAll('.info-hearts-row[data-base-hearts]').forEach((row) => {
+      const baseHearts = Math.max(1, Number(row.getAttribute('data-base-hearts')) || 3);
+      const count = oneLife ? 1 : baseHearts;
+      row.setAttribute('aria-label', `ライフ${count}`);
+      row.innerHTML = buildInfoHeartsHTML(count);
+    });
+  }
 
   function isStage5Unlocked() {
     try {
@@ -244,9 +275,8 @@
       return `<span class="info-gauge-seg${filled ? ' is-filled' : ''}" aria-hidden="true"></span>`;
     }).join('');
 
-    const heartsRow = Array.from({ length: info.hearts }, () =>
-      `<svg class="info-mini-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2C10.5 19.9 3 14.2 3 8.4C3 5.2 5.4 3 8.2 3C9.9 3 11.4 3.9 12 5.2C12.6 3.9 14.1 3 15.8 3C18.6 3 21 5.2 21 8.4C21 14.2 13.5 19.9 12 21.2Z" fill="currentColor"/></svg>`
-    ).join('');
+    const displayHearts = isOneLifeModeEnabled() ? 1 : info.hearts;
+    const heartsRow = buildInfoHeartsHTML(displayHearts);
 
     const unlockIconSVG = `<svg class="info-reward-icon" viewBox="0 0 24 28" aria-hidden="true"><path d="M7.5 12V8.5C7.5 5.74 9.51 3.5 12 3.5C14.49 3.5 16.5 5.74 16.5 8.5V12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4" y="11.5" width="16" height="13.5" rx="3" fill="currentColor"/><circle cx="12" cy="17.2" r="1.8" fill="var(--info-lock-hole, #f3e6cc)"/><path d="M11.1 18.4L10.6 21.8H13.4L12.9 18.4Z" fill="var(--info-lock-hole, #f3e6cc)"/></svg>`;
 
@@ -269,7 +299,7 @@
                  fetchpriority="${index < 3 ? 'high' : 'auto'}"
                  draggable="false" />
             <div class="card-art-glare" aria-hidden="true"></div>
-            <div class="lock-overlay" aria-hidden="${isLocked ? 'false' : 'true'}">
+            <div class="lock-overlay"${isLocked ? '' : ' hidden'} aria-hidden="${isLocked ? 'false' : 'true'}">
               <div class="liquid-glass-lock" role="img" aria-label="ステージ未解放ロック">
                 <div class="liquid-glass-lens" aria-hidden="true"></div>
                 <svg class="liquid-glass-padlock" viewBox="0 0 64 64" aria-hidden="true">
@@ -336,7 +366,7 @@
                 <svg class="info-metric-icon" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M24 41.2C20.6 38.2 6.5 27.6 6.5 16.8C6.5 10.6 11.2 6.5 16.6 6.5C19.9 6.5 22.7 8.2 24 10.8C25.3 8.2 28.1 6.5 31.4 6.5C36.8 6.5 41.5 10.6 41.5 16.8C41.5 27.6 27.4 38.2 24 41.2Z" fill="currentColor"/>
                 </svg>
-                <span class="info-hearts-row" aria-label="ライフ${info.hearts}">${heartsRow}</span>
+                <span class="info-hearts-row" data-base-hearts="${info.hearts}" aria-label="ライフ${displayHearts}">${heartsRow}</span>
               </div>
             </div>
 
@@ -651,14 +681,45 @@
 
     let lockedStates = computeLockedStates();
 
+    function flushUnlockedCardLayers(cardsToFlush, { keepFlag = false } = {}) {
+      const targets = cardsToFlush && cardsToFlush.length
+        ? cardsToFlush
+        : Array.from(document.querySelectorAll('.stage-card:not(.is-locked)'));
+      if (!targets.length) return;
+      // Force WebKit / iOS Safari to commit a fresh GPU layer without stale locked filter texture
+      targets.forEach((card) => {
+        const img = card.querySelector('.card-art-cards');
+        const spot = card.querySelector('.card-art-spotlight');
+        if (img) img.style.filter = 'none';
+        if (spot) spot.style.opacity = '1';
+      });
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          targets.forEach((card) => {
+            if (card.classList.contains('is-locked')) return;
+            const img = card.querySelector('.card-art-cards');
+            const spot = card.querySelector('.card-art-spotlight');
+            if (img) img.style.filter = '';
+            if (spot) spot.style.opacity = '';
+            if (!keepFlag) delete card.dataset.needsArtFlush;
+          });
+        });
+      });
+    }
+
     function applyLockDOM() {
       lockedStates = computeLockedStates();
+      const newlyUnlocked = [];
       document.querySelectorAll('.stage-card[data-stage-index]').forEach((card) => {
         const idx = Number(card.getAttribute('data-stage-index'));
         const isLocked = lockedStates[idx];
+        const wasLocked = card.classList.contains('is-locked');
         card.classList.toggle('is-locked', isLocked);
         const overlay = card.querySelector('.lock-overlay');
-        if (overlay) overlay.setAttribute('aria-hidden', String(!isLocked));
+        if (overlay) {
+          overlay.hidden = !isLocked;
+          overlay.setAttribute('aria-hidden', String(!isLocked));
+        }
         const unlockPill = card.querySelector('.info-unlock-pill');
         if (unlockPill) unlockPill.setAttribute('aria-hidden', String(!isLocked));
         const st = STAGES[idx];
@@ -670,11 +731,33 @@
           playBtn.setAttribute('aria-disabled', String(isLocked));
           playBtn.tabIndex = isLocked ? -1 : 0;
         });
+        if (wasLocked && !isLocked) {
+          card.dataset.needsArtFlush = '1';
+          newlyUnlocked.push(card);
+        }
       });
+      if (newlyUnlocked.length > 0) {
+        flushUnlockedCardLayers(newlyUnlocked, { keepFlag: true });
+      }
       if (onChange) onChange(lockedStates);
     }
 
     applyLockDOM();
+    syncStageCardHearts();
+
+    // Keep Stage explanation card hearts synced live when One-Life mode is toggled or synced
+    window.addEventListener('scp-home-settings-updated', (e) => {
+      const detail = e && e.detail;
+      syncStageCardHearts(detail && typeof detail.hardcore === 'boolean' ? detail.hardcore : undefined);
+    });
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key || e.key === SETTINGS_STORAGE_KEY) {
+        syncStageCardHearts();
+      }
+      if (!e || !e.key || e.key === PROGRESS_STORAGE_KEY || e.key === STAGE5_UNLOCK_KEY) {
+        syncFromStorage();
+      }
+    });
 
     // Wire unlocked PLAY buttons to launch the corresponding stage
     document.addEventListener('click', (e) => {
@@ -706,6 +789,7 @@
         maxUnlockedStage = saveMaxUnlockedStage(STAGES.length);
       }
       applyLockDOM();
+      syncStageCardHearts();
       if (typeof onStage5VisibilityChange === 'function') {
         onStage5VisibilityChange(stage5Ready);
       }
@@ -715,6 +799,13 @@
       if (!e.data) return;
       if (e.data.type === 'scp-sync-progress') {
         syncFromStorage(e.data.maxUnlockedStage, e.data.stage5Unlocked);
+      } else if (e.data.type === 'scp-home-visible' || e.data.type === 'scp-show-home') {
+        syncFromStorage();
+        requestAnimationFrame(() => {
+          flushUnlockedCardLayers();
+        });
+      } else if (e.data.type === 'scp-sync-settings' && e.data.settings) {
+        syncStageCardHearts(Boolean(e.data.settings.hardcore));
       }
     });
 
@@ -913,6 +1004,7 @@
     initCasinoCanvas,
     attachCard25D,
     initStageProgression,
+    syncStageCardHearts,
     initTutorialBridge
   };
 })(window);

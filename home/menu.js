@@ -132,6 +132,9 @@
     } catch (_) {
       // ignore storage errors on restricted origins
     }
+    try {
+      window.dispatchEvent(new CustomEvent('scp-home-settings-updated', { detail: { ...clean } }));
+    } catch (_) {}
     if (window.parent && window.parent !== window) {
       try {
         window.parent.postMessage({ type: 'scp-settings-change', settings: clean }, '*');
@@ -939,7 +942,10 @@
 
       // Sync home progression and parent shell live
       window.postMessage({ type: 'scp-sync-progress', maxUnlockedStage: nextMaxStage, stage5Unlocked: nextS5 }, '*');
-      if (window.parent && window.parent !== window) {
+      try {
+      window.dispatchEvent(new CustomEvent('scp-home-settings-updated', { detail: { ...clean } }));
+    } catch (_) {}
+    if (window.parent && window.parent !== window) {
         try {
           window.parent.postMessage({
             type: 'scp-save-imported',
@@ -1046,6 +1052,9 @@
           syncRowCheckedFallback(input);
         }
       });
+      try {
+        window.dispatchEvent(new CustomEvent('scp-home-settings-updated', { detail: { ...currentSettings } }));
+      } catch (_) {}
     }
 
     window.addEventListener('message', (e) => {

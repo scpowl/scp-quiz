@@ -475,9 +475,7 @@ canvas {
   pointer-events: none;
   filter: drop-shadow(0 12px 18px rgba(3, 10, 20, 0.62));
   transform: translate3d(calc(var(--px) * 0.9), calc(var(--py) * 0.65), 0) scale(1.015);
-  transition:
-    transform 240ms var(--ease-out-expo),
-    filter 280ms ease;
+  transition: transform 240ms var(--ease-out-expo);
 }
 
 /* Plane 3 (Specular Glare Sheen) */
@@ -707,7 +705,7 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 8;
-  display: grid;
+  display: none;
   place-items: center;
   background: radial-gradient(
     circle at 50% 48%,
@@ -715,17 +713,31 @@ canvas {
     rgba(4, 10, 18, 0.42) 100%
   );
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 280ms var(--ease-out-expo);
+}
+
+.lock-overlay[hidden] {
+  display: none !important;
 }
 
 .stage-card.is-locked .lock-overlay {
+  display: grid;
   opacity: 1;
+  visibility: visible;
 }
 
 /* Dim & desaturate underlying card art when locked (exact match to reference) */
+.stage-card:not(.is-locked) .card-art-cards {
+  filter: drop-shadow(0 12px 18px rgba(3, 10, 20, 0.62));
+}
+
 .stage-card.is-locked .card-art-cards {
   filter: brightness(0.68) saturate(0.72) contrast(0.95) drop-shadow(0 10px 14px rgba(2, 8, 16, 0.6));
+}
+
+.stage-card:not(.is-locked) .card-art-spotlight {
+  opacity: 1;
 }
 
 .stage-card.is-locked .card-art-spotlight {
@@ -1031,6 +1043,15 @@ canvas {
   pointer-events: none; /* Disabled unless explicitly interactive */
 }
 
+.nav-tab.is-active,
+.nav-tab[data-tutorial-open] {
+  color: #e8cc84;
+}
+
+.nav-tab:not(.is-active):not([data-tutorial-open]) {
+  color: #b49c66;
+}
+
 .nav-tab[data-tutorial-open] {
   cursor: pointer;
   pointer-events: auto;
@@ -1050,14 +1071,6 @@ canvas {
 .nav-tab[data-tutorial-open]:focus-visible {
   outline: 2.5px solid #f6e09f;
   outline-offset: -3px;
-}
-
-.nav-tab.is-active {
-  color: #e8cc84;
-}
-
-.nav-tab:not(.is-active) {
-  color: #b49c66;
 }
 
 .nav-tab svg {
