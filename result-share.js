@@ -90,8 +90,8 @@
       return `【SCP QUIZ ROYALE】STAGE 4「${data.stageName || 'オール・イン: ジョーカー'}」に挑戦！🃏👑\nスコア：${correct} / ${total}（正答率 ${acc}% ｜ パス率 ${passRate}%）｜ タイム：${timeText}${medalLine}${newBestLine}\n#SCPQuizRoyale #クイズ`;
     }
 
-    const maxH = Math.max(1, Number(data.maxHearts || 3));
-    const leftH = Math.max(0, Math.min(maxH, Number(data.heartsLeft ?? 2)));
+    const maxH = Math.max(1, Math.min(10, Math.floor(Number(data.maxHearts) || 3)));
+    const leftH = Math.max(0, Math.min(maxH, Math.floor(Number(data.heartsLeft ?? 2))));
     const heartsStr = '♥'.repeat(leftH) + '♡'.repeat(maxH - leftH);
     const stageLabel = data.stageLabel || `STAGE ${data.stageId || 1}`;
     const stageName = data.stageName || 'ジャック・カルテット';
@@ -771,8 +771,8 @@
     // Cell 1: Hearts (Stage 1–4) OR 正答率 (Stage 5 & Lounge)
     const c1X = innerX + cellW * 0.5;
     if (detailMode === 'stage') {
-      const maxH = Math.max(1, Number(data.maxHearts || 3));
-      const leftH = Math.max(0, Math.min(maxH, Number(data.heartsLeft ?? 2)));
+      const maxH = Math.max(1, Math.min(10, Math.floor(Number(data.maxHearts) || 3)));
+      const leftH = Math.max(0, Math.min(maxH, Math.floor(Number(data.heartsLeft ?? 2))));
       const lostCount = maxH - leftH;
       const heartSize = W * (isPC ? 0.0235 : 0.0420);
       const heartGap = W * (isPC ? 0.0045 : 0.0090);

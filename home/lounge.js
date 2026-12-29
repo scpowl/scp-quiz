@@ -9,6 +9,19 @@
 (function (global) {
   'use strict';
 
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedMessage(e) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      if (e.origin !== window.location.origin) return false;
+    } else if (e.origin !== 'null') {
+      return false;
+    }
+    return e.source === window.parent || e.source === window;
+  }
+
   const DIFFICULTIES = [
     {
       id: 'easy',
@@ -339,7 +352,7 @@
     // Notify parent so first-time Lounge tutorial prompt can run first.
     homeLoungeBtn.addEventListener('click', () => {
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'scp-lounge-clicked' }, '*');
+        window.parent.postMessage({ type: 'scp-lounge-clicked' }, MSG_ORIGIN);
       } else {
         transitionTo(true);
       }
@@ -407,14 +420,14 @@
             difficulty: diff.id,
             difficultyLabel: diff.label,
             questionCount
-          }, '*');
+          }, MSG_ORIGIN);
         }
       });
     }
 
     // Allow parent shell to return cleanly to Home (closing Lounge overlay instantaneously while obscured)
     window.addEventListener('message', (e) => {
-      if (!e.data) return;
+      if (!isTrustedMessage(e) || !e.data) return;
       if (e.data.type === 'scp-show-home') {
         applyScreenState(false, false, false);
       } else if (e.data.type === 'scp-show-lounge') {

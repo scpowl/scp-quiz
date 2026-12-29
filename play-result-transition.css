@@ -1564,6 +1564,13 @@
   touch-action: manipulation;
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
 }
+.detail-btn.detail-btn-action-active:disabled {
+  opacity: 0.44;
+  filter: grayscale(0.45);
+  pointer-events: none;
+  cursor: not-allowed;
+  box-shadow: none;
+}
 .result-transition-host.is-input-locked .detail-btn.detail-btn-action-active {
   pointer-events: none;
   cursor: default;
@@ -1762,8 +1769,7 @@
     transform: translateX(-50%) translateY(0);
   }
 
-  /* Hide hover tooltip while status confirmation bubble is visible so the two never collide */
-  .detail-share-wrap:has(.detail-share-status.is-visible) .detail-share-btn[data-tooltip]::after,
+  /* Hide hover tooltip while button shows copied/failed icon */
   .detail-share-btn[data-copied]::after,
   .detail-share-btn[data-failed]::after {
     opacity: 0 !important;
@@ -1793,58 +1799,12 @@
   cursor: default !important;
 }
 
-/* Non-intrusive live status feedback bubble (toggled strictly via opacity; floats cleanly above share bar inside card frame) */
-.detail-share-status {
-  position: absolute;
-  inset-block-end: calc(100% + 0.85cqh);
-  inset-inline-start: 50%;
-  transform: translateX(-50%) translateY(4px);
-  padding: 0.48cqh 1.15cqw;
-  border-radius: 999px;
-  background: rgba(21, 34, 89, 0.95);
-  color: #ffffff;
-  font-family: 'Noto Sans JP', 'Inter', sans-serif;
-  font-weight: 700;
-  font-size: clamp(0.62rem, 1.05cqw, 0.86rem);
-  line-height: 1.25;
-  white-space: nowrap;
-  max-inline-size: 92vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 32;
-  box-shadow: 0 4px 12px rgba(21, 34, 89, 0.22);
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-
-.detail-stage[data-device="mobile"] .detail-share-status {
-  padding: 0.40cqh 2.8cqw;
-  font-size: clamp(0.62rem, 2.55cqw, 0.82rem);
-}
-
-.detail-share-status.is-visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-.detail-share-status.is-error {
-  background: rgba(220, 36, 76, 0.95);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .detail-share-btn,
   .detail-share-icon,
-  .detail-share-status,
   .detail-share-btn[data-tooltip]::after {
     transition: opacity 120ms ease !important;
     transform: none !important;
-  }
-  .detail-share-status {
-    transform: translateX(-50%) !important;
-  }
-  .detail-share-status.is-visible {
-    transform: translateX(-50%) !important;
   }
 }
 
@@ -1858,6 +1818,7 @@
   height: 100%;
   z-index: 1;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   overflow: hidden;
   background: #062116;
@@ -1866,12 +1827,18 @@
 .home-screen-layer.is-active {
   z-index: 30;
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+}
+
+.home-screen-layer.is-revealing {
+  visibility: visible;
 }
 
 .home-screen-layer.is-reduced-fade {
   z-index: 30;
   opacity: 0;
+  visibility: visible;
   pointer-events: none;
   transition: opacity 260ms ease;
 }

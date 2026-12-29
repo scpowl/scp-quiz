@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
   <meta name="theme-color" content="#083d26">
   <title>SCP QUIZ ROYAL</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23083d26'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23e5be53' stroke-width='3'/%3E%3Cpath d='M32 14C24 24 16 30 16 38c0 5.5 4.2 9.5 9.2 9.5 2.7 0 4.9-1.1 6.3-2.9-.3 2.7-1.6 5.2-4 6.9h9c-2.4-1.7-3.7-4.2-4-6.9 1.4 1.8 3.6 2.9 6.3 2.9 5 0 9.2-4 9.2-9.5 0-8-8-14-16-24z' fill='%23f5d47a'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+JP:wght@500;600;700;900&family=Playfair+Display:wght@800;900&family=Yuji+Boku&family=Yuji+Syuku&display=swap" rel="stylesheet">
@@ -43,12 +44,63 @@
       background: #ffffff !important;
       overflow: hidden !important;
     }
+    .scp-boot-error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 35%, #0c452c 0%, #04150e 78%);
+      color: #f6eedc;
+      font-family: 'Noto Sans JP', sans-serif;
+      text-align: center;
+    }
+    .scp-boot-error-card {
+      max-width: 420px;
+      width: 100%;
+      padding: 28px 24px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(235, 198, 102, 0.55);
+      background: rgba(5, 24, 16, 0.92);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+    .scp-boot-error-card h1 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      color: #f5d47a;
+    }
+    .scp-boot-error-card p {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: #e5dfd0;
+    }
+    .scp-boot-error-btn {
+      appearance: none;
+      border: 1.5px solid #f5d47a;
+      border-radius: 999px;
+      padding: 10px 26px;
+      background: linear-gradient(180deg, #f3ce6f 0%, #c8962e 100%);
+      color: #161207;
+      font: 800 0.92rem/1.2 'Noto Sans JP', sans-serif;
+      cursor: pointer;
+    }
   </style>
   <script>
     (function () {
       'use strict';
       var params = new URLSearchParams(window.location.search);
       var view = params.get('view') === 'home' ? 'home' : 'app';
+      if (view === 'home') {
+        var isTopLevel = true;
+        try { isTopLevel = window.parent === window; } catch (_) { isTopLevel = false; }
+        if (isTopLevel) {
+          window.__SCP_REDIRECTING__ = true;
+          window.location.replace('./index.html');
+          return;
+        }
+      }
       var isSharedResult = view === 'app' && params.get('result') === '1';
       var device;
       if (view === 'home') {
@@ -268,7 +320,7 @@
             </div>
 
             <!-- 2.5D Playing Card Stage -->
-            <div id="card-slot" class="card-slot" title="クリックで問題文を即時全表示">
+            <div id="card-slot" class="card-slot">
               <div id="card-pivot" class="card-pivot" data-face="back">
                 <div id="card-edge-rim" class="card-edge-rim" aria-hidden="true"></div>
 
@@ -639,7 +691,7 @@
 
             <!-- 2.5D Playing Card Stage (flex: 1 1 0% matching scp_quiz29.html) -->
             <div class="card-stage-area">
-              <div id="card-slot" class="card-slot" title="タップで問題文を即時全表示">
+              <div id="card-slot" class="card-slot">
                 <div id="card-pivot" class="card-pivot" data-face="back">
                   <div id="card-edge-rim" class="card-edge-rim" aria-hidden="true"></div>
 
@@ -782,6 +834,24 @@
       <div class="dialog-actions">
         <button id="btn-quiz-replay" type="button" class="dialog-btn dialog-btn-primary" autofocus>もう一度プレイ</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Mobile Portrait-Orientation Lock Overlay (shown in mobile landscape; auto-pauses active quiz) -->
+  <dialog id="mobile-landscape-dialog" class="mobile-landscape-dialog" aria-labelledby="mobile-landscape-title" aria-describedby="mobile-landscape-desc">
+    <div class="mobile-landscape-card">
+      <div class="mobile-landscape-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="10" width="24" height="44" rx="4.5"/>
+          <line x1="29" y1="48" x2="35" y2="48"/>
+          <path d="M12 24a20 20 0 0 1 6-11"/>
+          <polyline points="12 19 12 24 17 24"/>
+          <path d="M52 40a20 20 0 0 1-6 11"/>
+          <polyline points="52 45 52 40 47 40"/>
+        </svg>
+      </div>
+      <h2 id="mobile-landscape-title" class="mobile-landscape-title">縦画面でプレイしてください</h2>
+      <p id="mobile-landscape-desc" class="mobile-landscape-desc">端末を縦向きに戻すと、そのまま続きからプレイできます。</p>
     </div>
   </dialog>
   </template>
@@ -1546,6 +1616,7 @@ body.is-production-home {
   <script>
     (function () {
       'use strict';
+      if (window.__SCP_REDIRECTING__) return;
       var boot = window.__SCP_APP_BOOT__ || { view: 'app', device: 'pc' };
       var tplId = boot.view === 'home'
         ? (boot.device === 'mobile' ? 'tpl-home-mobile' : 'tpl-home-pc')
@@ -1566,9 +1637,19 @@ body.is-production-home {
         if (el) el.remove();
       });
 
+      function isTrustedParentMessage(e) {
+        if (window.location.origin && window.location.origin !== 'null') {
+          if (e.origin !== window.location.origin) return false;
+        } else if (e.origin !== 'null') {
+          return false;
+        }
+        return e.source === window.parent;
+      }
+
       function bootHomePc() {
 (function () {
       'use strict';
+      if (!window.SCPHome) return;
       const {
         STAGES,
         isStage5Unlocked,
@@ -1614,7 +1695,8 @@ body.is-production-home {
         if (card) attachCard25D(card);
       });
       bindCardInfoToggles(track);
-      initCasinoCanvas(document.getElementById('pc-fx-canvas'));
+      const fxCtrl = initCasinoCanvas(document.getElementById('pc-fx-canvas'));
+      if (window.parent !== window && fxCtrl) fxCtrl.setPaused(true);
 
       let progressCtrl;
 
@@ -1723,8 +1805,14 @@ body.is-production-home {
       }
 
       window.addEventListener('message', (e) => {
-        if (!e.data || e.data.type !== 'scp-focus-stage') return;
-        focusPcStage(e.data.stageId);
+        if (!isTrustedParentMessage(e) || !e.data) return;
+        if (e.data.type === 'scp-focus-stage') {
+          focusPcStage(e.data.stageId);
+        } else if (e.data.type === 'scp-home-hidden') {
+          if (fxCtrl) fxCtrl.setPaused(true);
+        } else if (e.data.type === 'scp-home-visible' || e.data.type === 'scp-show-home') {
+          if (fxCtrl) fxCtrl.setPaused(false);
+        }
       });
 
       applyStage5Visibility(stage5Visible);
@@ -1776,6 +1864,7 @@ body.is-production-home {
       function bootHomeMobile() {
 (function () {
       'use strict';
+      if (!window.SCPHome) return;
       const {
         STAGES,
         isStage5Unlocked,
@@ -1810,7 +1899,8 @@ body.is-production-home {
       let activeIndex = 0;
       let settledIndex = activeIndex;
 
-      initCasinoCanvas(document.getElementById('sp-fx-canvas'));
+      const fxCtrl = initCasinoCanvas(document.getElementById('sp-fx-canvas'));
+      if (window.parent !== window && fxCtrl) fxCtrl.setPaused(true);
 
       let progressCtrl;
 
@@ -2019,11 +2109,16 @@ body.is-production-home {
       }
 
       window.addEventListener('message', (e) => {
-        if (!e.data) return;
+        if (!isTrustedParentMessage(e) || !e.data) return;
         if (e.data.type === 'scp-focus-stage') {
           focusSpStage(e.data.stageId, true);
-        } else if (e.data.type === 'scp-home-visible' && typeof refreshFallbackVisuals === 'function') {
-          requestAnimationFrame(refreshFallbackVisuals);
+        } else if (e.data.type === 'scp-home-hidden') {
+          if (fxCtrl) fxCtrl.setPaused(true);
+        } else if (e.data.type === 'scp-home-visible' || e.data.type === 'scp-show-home') {
+          if (fxCtrl) fxCtrl.setPaused(false);
+          if (typeof refreshFallbackVisuals === 'function') {
+            requestAnimationFrame(refreshFallbackVisuals);
+          }
         }
       });
 
@@ -2097,20 +2192,75 @@ body.is-production-home {
 
       // Parallel network fetch + guaranteed strict execution order (async = false)
       var remaining = scripts.length;
+      var failedScripts = [];
+      var bootErrorShown = false;
+
+      function showBootError() {
+        if (bootErrorShown) return;
+        bootErrorShown = true;
+        document.documentElement.classList.remove('scp-boot-sound-lock', 'scp-boot-result-lock');
+        var overlay = document.createElement('div');
+        overlay.id = 'scp-boot-error-overlay';
+        overlay.className = 'scp-boot-error-overlay';
+        overlay.setAttribute('role', 'alertdialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML =
+          '<div class="scp-boot-error-card">' +
+            '<h1>読み込みに失敗しました</h1>' +
+            '<p>通信環境が不安定なため、ゲームデータを読み込めませんでした。ネットワークをご確認のうえ再読み込みしてください。</p>' +
+            '<button type="button" class="scp-boot-error-btn" id="scp-boot-reload-btn">再読み込み</button>' +
+          '</div>';
+        document.body.appendChild(overlay);
+        var btn = document.getElementById('scp-boot-reload-btn');
+        if (btn) btn.addEventListener('click', function () { window.location.reload(); });
+      }
+
+      if (boot.view === 'app') {
+        setTimeout(function () {
+          if (
+            document.documentElement.classList.contains('scp-boot-sound-lock') ||
+            document.documentElement.classList.contains('scp-boot-result-lock')
+          ) {
+            showBootError();
+          }
+        }, 15000);
+      }
+
       function onScriptDone() {
         remaining -= 1;
-        if (remaining <= 0 && boot.view === 'home') {
+        if (remaining > 0) return;
+        if (failedScripts.length > 0) {
+          if (boot.view === 'home') {
+            if (!window.SCPHome) {
+              showBootError();
+              return;
+            }
+          } else {
+            showBootError();
+            return;
+          }
+        }
+        if (boot.view === 'home') {
+          if (!window.SCPHome) {
+            showBootError();
+            return;
+          }
           if (boot.device === 'mobile') bootHomeMobile();
           else bootHomePc();
         }
       }
       for (var si = 0; si < scripts.length; si++) {
-        var s = document.createElement('script');
-        s.src = scripts[si];
-        s.async = false;
-        s.onload = onScriptDone;
-        s.onerror = onScriptDone;
-        document.body.appendChild(s);
+        (function (src) {
+          var s = document.createElement('script');
+          s.src = src;
+          s.async = false;
+          s.onload = onScriptDone;
+          s.onerror = function () {
+            failedScripts.push(src);
+            onScriptDone();
+          };
+          document.body.appendChild(s);
+        })(scripts[si]);
       }
     })();
   </script>

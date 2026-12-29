@@ -17,6 +17,16 @@
   'use strict';
 
   const STORAGE_KEY = 'scp_quiz_tutorial_state_v1';
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedMessageOrigin(origin) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      return origin === window.location.origin;
+    }
+    return origin === 'null';
+  }
 
   const DEMO_QUESTION = {
     id: 'tut_demo_01',
@@ -574,6 +584,11 @@
     bindEvents() {
       // Receive rect replies from embedded Home iframe (works on both http:// and file://)
       window.addEventListener('message', (e) => {
+        if (!isTrustedMessageOrigin(e.origin)) return;
+        const iframeWin = this.resultTransition && this.resultTransition.homeIframe
+          ? this.resultTransition.homeIframe.contentWindow
+          : null;
+        if (!iframeWin || e.source !== iframeWin) return;
         if (!e.data || e.data.type !== 'scp-tutorial-reply') return;
         const resolver = this.pendingReplies.get(e.data.reqId);
         if (resolver) {
@@ -669,7 +684,7 @@
       }
       if (!expectReply) {
         try {
-          iframe.contentWindow.postMessage({ type: 'scp-tutorial-cmd', ...payload }, '*');
+          iframe.contentWindow.postMessage({ type: 'scp-tutorial-cmd', ...payload }, MSG_ORIGIN);
         } catch (_) {}
         return Promise.resolve(null);
       }
@@ -684,7 +699,7 @@
           resolve(rect);
         });
         try {
-          iframe.contentWindow.postMessage({ type: 'scp-tutorial-cmd', reqId, ...payload }, '*');
+          iframe.contentWindow.postMessage({ type: 'scp-tutorial-cmd', reqId, ...payload }, MSG_ORIGIN);
         } catch (_) {
           clearTimeout(timeout);
           this.pendingReplies.delete(reqId);
@@ -695,7 +710,9 @@
 
     setUnderlyingInert(inert) {
       if (this.resultTransition) {
-        if (this.resultTransition.homeLayerEl) this.resultTransition.homeLayerEl.inert = inert;
+        if (this.resultTransition.homeLayerEl) {
+          this.resultTransition.homeLayerEl.inert = inert ? true : (this.resultTransition.state !== 'home');
+        }
         if (this.resultTransition.playStageEl) this.resultTransition.playStageEl.inert = inert;
         if (this.resultTransition.hostEl) this.resultTransition.hostEl.inert = inert;
       }

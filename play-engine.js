@@ -19,6 +19,16 @@
 
   const MAX_HEARTS = 3;
   const SETTINGS_STORAGE_KEY = 'scp_quiz_settings_v1';
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedMessageOrigin(origin) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      return origin === window.location.origin;
+    }
+    return origin === 'null';
+  }
 
   function loadGameSettings() {
     try {
@@ -213,6 +223,13 @@
     return clamped;
   }
 
+  function isStageUnlocked(stageId) {
+    const id = Math.floor(Number(stageId) || 1);
+    if (id <= 1) return true;
+    if (id >= JOKER_STAGE_ID) return isStage5Unlocked() && loadMaxUnlockedStage() >= JOKER_STAGE_ID;
+    return id <= loadMaxUnlockedStage();
+  }
+
   function formatHistoryTimestamp(dateObj = new Date()) {
     const m = String(dateObj.getMonth() + 1).padStart(2, '0');
     const d = String(dateObj.getDate()).padStart(2, '0');
@@ -278,7 +295,7 @@
       const raw = window.localStorage.getItem(BEST_RECORDS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           memoryBestRecords = parsed;
           return parsed;
         }
@@ -719,6 +736,7 @@
           containerEl: stageEl.parentElement,
           playStageEl: stageEl,
           device: mode,
+          isStageUnlocked,
           onRequestRetry: (target) => {
             if (target && typeof target === 'object' && target.isLounge) {
               startLoungeQuiz(target, 360, {
@@ -726,6 +744,13 @@
                 keepPlayCurtain: Boolean(target.keepPlayCurtain),
                 deferFlip: Boolean(target.deferFlip),
               });
+              return;
+            }
+            const requestedStageId = (target && typeof target === 'object' && typeof target.stageId === 'number')
+              ? target.stageId
+              : (typeof target === 'number' ? target : currentStageId);
+            if (!isStageUnlocked(requestedStageId)) {
+              if (resultTransition) resultTransition.showHomeImmediate(1);
               return;
             }
             if (target && typeof target === 'object' && typeof target.stageId === 'number') {
@@ -1636,6 +1661,11 @@
     function resumeQuestionReading() {
       stageEl.classList.remove('is-paused');
       if (!session.active || session.isTransitioning || session.isPaused) return;
+      if (session.pendingFlipOnResume) {
+        session.pendingFlipOnResume = false;
+        triggerPreparedQuestionFlip(60);
+        return;
+      }
       if (session.readingElapsedMs < session.readingTotalMs + 320 && !session.userScrolledQuestion) {
         startQuestionAutoScroll();
       }
@@ -1664,6 +1694,9 @@
 
     function startQuestionReading(question) {
       cancelQuestionReading();
+      if (session.isPaused) {
+        stageEl.classList.add('is-paused');
+      }
       renderTypewriter(question ? question.question : '');
       const readMs = getQuestionReadDurationMs(question);
       session.readingTotalMs = readMs;
@@ -1985,6 +2018,10 @@
       session.flipDelayId = setTimeout(() => {
         session.flipDelayId = null;
         if (!session.active) return;
+        if (session.isPaused) {
+          session.pendingFlipOnResume = true;
+          return;
+        }
 
         cardPhysics.flipToFront(() => {
           session.isFlipping = false;
@@ -1995,7 +2032,7 @@
 
           if (input) {
             input.disabled = false;
-            if (mode === 'pc') {
+            if (mode === 'pc' && !session.isPaused) {
               input.focus({ preventScroll: true });
             }
           }
@@ -2051,6 +2088,7 @@
     }
 
     function startQuiz(initialDelayMs = 360, { keepCurtain = false, keepPlayCurtain = false, deferFlip = false } = {}) {
+      cancelFirstHomeTutorialPrompt();
       forceCloseCutin();
       if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
       if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
@@ -2058,6 +2096,8 @@
       cancelQuestionReading();
       clearInterval(session.timerId);
       clearTimeout(session.flipDelayId);
+      session.pendingFlipOnResume = false;
+      pausedByLandscape = false;
 
       // Close any open dialogs cleanly
       ['pause-modal', 'pass-confirm-modal', 'quiz-end-modal'].forEach((id) => {
@@ -2131,9 +2171,16 @@
       renderHearts();
       refreshMobileQuizViewportLock();
       loadQuestion(initialDelayMs, { deferFlip });
+      if (isLandscapeLocked) {
+        pausedByLandscape = true;
+        session.isPaused = true;
+        pauseQuestionReading();
+        if (window.SCPBgm) window.SCPBgm.setDucked(true);
+      }
     }
 
     function startLoungeQuiz(loungeCfg = {}, initialDelayMs = 360, { keepCurtain = false, keepPlayCurtain = false, deferFlip = false } = {}) {
+      cancelFirstHomeTutorialPrompt();
       forceCloseCutin();
       if (window.PlayCutins) window.PlayCutins.stopFinishCutin();
       if (resultTransition) resultTransition.resetToPlay({ keepCurtain, keepPlayCurtain });
@@ -2141,6 +2188,8 @@
       cancelQuestionReading();
       clearInterval(session.timerId);
       clearTimeout(session.flipDelayId);
+      session.pendingFlipOnResume = false;
+      pausedByLandscape = false;
 
       ['pause-modal', 'pass-confirm-modal', 'quiz-end-modal'].forEach((id) => {
         const d = $(id);
@@ -2195,6 +2244,12 @@
       updateTimerDisplay();
       refreshMobileQuizViewportLock();
       loadQuestion(initialDelayMs, { deferFlip });
+      if (isLandscapeLocked) {
+        pausedByLandscape = true;
+        session.isPaused = true;
+        pauseQuestionReading();
+        if (window.SCPBgm) window.SCPBgm.setDucked(true);
+      }
     }
 
     function advanceQuestion() {
@@ -2441,6 +2496,16 @@
         syncProgressToHomeIframe();
       }
 
+      let stage3FirstClearIsNewBest = false;
+      if (isFirstStage4Clear) {
+        stage3FirstClearIsNewBest = evaluateAndSaveBestRecord(
+          'stage:3',
+          session.correctCount,
+          session.elapsedSeconds,
+          true
+        );
+      }
+
       // Record completed Stage 4 Endless FINISH match immediately (aborted matches never reach finishQuiz!)
       let stage4IsNewBest = false;
       if (stageMetaAtWin && stageMetaAtWin.id === JOKER_STAGE_ID) {
@@ -2514,7 +2579,7 @@
                 heartsLeft: session.hearts,
                 maxHearts: session.maxHearts || getMaxHearts(),
                 timeText: formatTime(session.elapsedSeconds),
-                isNewBest: true,
+                isNewBest: stage3FirstClearIsNewBest,
               },
             });
             return;
@@ -2966,7 +3031,7 @@
         try {
           resultTransition.homeIframe.contentWindow.postMessage(
             { type: 'scp-sync-settings', settings: { ...gameSettings } },
-            '*'
+            MSG_ORIGIN
           );
         } catch (_) {}
       }
@@ -2981,7 +3046,7 @@
               maxUnlockedStage: loadMaxUnlockedStage(),
               stage5Unlocked: isStage5Unlocked(),
             },
-            '*'
+            MSG_ORIGIN
           );
         } catch (_) {}
       }
@@ -2990,7 +3055,7 @@
     function syncRecordsToHomeIframe() {
       if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
         try {
-          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-sync-records' }, '*');
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-sync-records' }, MSG_ORIGIN);
         } catch (_) {}
       }
     }
@@ -3013,6 +3078,74 @@
       : null;
 
     let pendingFirstHomePrompt = null;
+    let cancelFirstHomeTutorialPrompt = () => {};
+    let isLandscapeLocked = false;
+    let pausedByLandscape = false;
+
+    function initMobileLandscapeGuard() {
+      if (mode !== 'mobile') return;
+      const landscapeDlg = $('mobile-landscape-dialog');
+      if (!landscapeDlg || !window.matchMedia) return;
+
+      const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 540px) and (min-width: 500px)');
+
+      landscapeDlg.addEventListener('cancel', (e) => {
+        if (isLandscapeLocked) e.preventDefault();
+      });
+
+      const syncLandscape = () => {
+        const shouldLock = Boolean(landscapeMq.matches);
+        if (shouldLock && !isLandscapeLocked) {
+          isLandscapeLocked = true;
+          const inp = $('quiz-input');
+          if (inp && document.activeElement === inp) inp.blur();
+          if (session.active && !session.isTransitioning && !session.isPaused) {
+            pausedByLandscape = true;
+            session.isPaused = true;
+            pauseQuestionReading();
+            if (window.SCPBgm) window.SCPBgm.setDucked(true);
+          }
+          if (!landscapeDlg.open) {
+            try {
+              landscapeDlg.showModal();
+            } catch (_) {
+              landscapeDlg.setAttribute('open', '');
+            }
+          }
+        } else if (!shouldLock && isLandscapeLocked) {
+          isLandscapeLocked = false;
+          if (landscapeDlg.open) {
+            try {
+              landscapeDlg.close();
+            } catch (_) {
+              landscapeDlg.removeAttribute('open');
+            }
+          }
+          if (pausedByLandscape) {
+            pausedByLandscape = false;
+            const pauseOpen = Boolean($('pause-modal') && $('pause-modal').open);
+            const passOpen = Boolean($('pass-confirm-modal') && $('pass-confirm-modal').open);
+            if (!pauseOpen && !passOpen) {
+              session.isPaused = false;
+              if (window.SCPBgm) window.SCPBgm.setDucked(false);
+              if (session.active && !session.isTransitioning) {
+                resumeQuestionReading();
+              }
+            }
+          }
+          syncVisualViewport();
+        }
+      };
+
+      if (typeof landscapeMq.addEventListener === 'function') {
+        landscapeMq.addEventListener('change', syncLandscape);
+      } else if (typeof landscapeMq.addListener === 'function') {
+        landscapeMq.addListener(syncLandscape);
+      }
+      window.addEventListener('resize', syncLandscape);
+      window.addEventListener('orientationchange', syncLandscape);
+      syncLandscape();
+    }
 
     const introFlow = window.IntroFlowController
       ? new window.IntroFlowController({
@@ -3040,6 +3173,7 @@
     // Boot
     bindDialogs();
     bindCoreEvents();
+    initMobileLandscapeGuard();
 
     if (window.PlayCutins) {
       window.PlayCutins.hydrateFinishCutinImages();
@@ -3085,7 +3219,9 @@
           unlockInputShieldEl = null;
         }
         if (stageEl) stageEl.inert = false;
-        if (resultTransition && resultTransition.homeLayerEl) resultTransition.homeLayerEl.inert = false;
+        if (resultTransition && resultTransition.homeLayerEl) {
+          resultTransition.homeLayerEl.inert = resultTransition.state !== 'home';
+        }
         if (resultTransition && resultTransition.hostEl) resultTransition.hostEl.inert = false;
       }
     }
@@ -3125,7 +3261,7 @@
       setStage5Unlocked(true);
       if (resultTransition && resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
         try {
-          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-set-stage5-visible', visible: true }, '*');
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-set-stage5-visible', visible: true }, MSG_ORIGIN);
         } catch (_) {}
       }
 
@@ -3206,7 +3342,7 @@
                 window.SCPBgm.play('warning', { restart: true, fadeMs: 260 });
               }
               try {
-                iframeWin.postMessage({ type: 'scp-stage5-unlock-prepare' }, '*');
+                iframeWin.postMessage({ type: 'scp-stage5-unlock-prepare' }, MSG_ORIGIN);
               } catch (_) {
                 finishStage5UnlockLock();
               }
@@ -3215,7 +3351,7 @@
               if (!isStage5UnlockAnimating) return;
               // Fade-in complete -> launch WARNING! pre-roll + 10.0s 13-frame Boss Unlock VFX sequence!
               try {
-                iframeWin.postMessage({ type: 'scp-stage5-unlock-run' }, '*');
+                iframeWin.postMessage({ type: 'scp-stage5-unlock-run' }, MSG_ORIGIN);
               } catch (_) {
                 finishStage5UnlockLock();
                 return;
@@ -3237,6 +3373,11 @@
     }
 
     window.addEventListener('message', (e) => {
+      if (!isTrustedMessageOrigin(e.origin)) return;
+      const expectedIframeWin = resultTransition && resultTransition.homeIframe
+        ? resultTransition.homeIframe.contentWindow
+        : null;
+      if (!expectedIframeWin || e.source !== expectedIframeWin) return;
       if (!e.data) return;
       if (e.data.type === 'scp-audio-unlock') {
         if (window.SCPBgm) window.SCPBgm.unlock();
@@ -3278,6 +3419,7 @@
         return;
       }
       if (e.data.type === 'scp-start-tutorial') {
+        cancelFirstHomeTutorialPrompt();
         if (tutorial && (!resultTransition || resultTransition.state === 'home')) {
           tutorial.markSeen('home');
           tutorial.open({ mode: 'hub' });
@@ -3286,17 +3428,21 @@
       }
       if (!resultTransition || resultTransition.state !== 'home') return;
       if (e.data.type === 'scp-lounge-clicked') {
+        cancelFirstHomeTutorialPrompt();
         // First-visit Lounge tutorial prompt abolished — open Lounge directly!
         if (tutorial) {
           tutorial.sendHomeCmd({ action: 'openLoungeFade' }, false);
         } else if (resultTransition.homeIframe && resultTransition.homeIframe.contentWindow) {
-          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-show-lounge' }, '*');
+          resultTransition.homeIframe.contentWindow.postMessage({ type: 'scp-show-lounge' }, MSG_ORIGIN);
         }
         return;
       }
       if (e.data.type === 'scp-play-stage') {
         if (session.isTransitioning) return;
-        const meta = setActiveStage(e.data.stageId);
+        const requestedStage = Number(e.data.stageId) || 1;
+        if (!isStageUnlocked(requestedStage)) return;
+        cancelFirstHomeTutorialPrompt();
+        const meta = setActiveStage(requestedStage);
         handlePlayLaunchRequest(() => {
           if (session.isTransitioning) return;
           session.isTransitioning = true;
@@ -3310,6 +3456,7 @@
         });
       } else if (e.data.type === 'scp-play-lounge') {
         if (session.isTransitioning) return;
+        cancelFirstHomeTutorialPrompt();
         const loungeConfig = normalizeLoungeConfig(e.data);
         handlePlayLaunchRequest(() => {
           if (session.isTransitioning) return;
@@ -3335,12 +3482,29 @@
     const isSharedResultLink = urlParams.get('result') === '1';
 
     const scheduleFirstHomeTutorialPrompt = () => {
+      cancelFirstHomeTutorialPrompt();
       if (!tutorial || tutorial.hasSeen('home')) return;
       let triggered = false;
+      let promptTimerId = 0;
+      let fallbackTimerId = 0;
+      let loadHandler = null;
+      const iframeEl = resultTransition && resultTransition.homeIframe ? resultTransition.homeIframe : null;
+
+      cancelFirstHomeTutorialPrompt = () => {
+        triggered = true;
+        if (promptTimerId) { clearTimeout(promptTimerId); promptTimerId = 0; }
+        if (fallbackTimerId) { clearTimeout(fallbackTimerId); fallbackTimerId = 0; }
+        if (iframeEl && loadHandler) {
+          iframeEl.removeEventListener('load', loadHandler);
+          loadHandler = null;
+        }
+      };
+
       const triggerFirstHomePrompt = () => {
         if (triggered || tutorial.isActive || tutorial.isPrompting) return;
+        if (session.active || session.isTransitioning) return;
         if (!resultTransition || resultTransition.state !== 'home' || tutorial.hasSeen('home')) return;
-        triggered = true;
+        cancelFirstHomeTutorialPrompt();
         tutorial.promptTutorialConfirm('home').then((accepted) => {
           tutorial.markSeen('home');
           if (accepted) {
@@ -3348,24 +3512,26 @@
           }
         });
       };
-      if (resultTransition && resultTransition.homeIframe) {
+      if (iframeEl) {
         let loaded = false;
         try {
           loaded = Boolean(
-            resultTransition.homeIframe.contentDocument &&
-            resultTransition.homeIframe.contentDocument.readyState === 'complete'
+            iframeEl.contentDocument &&
+            iframeEl.contentDocument.readyState === 'complete'
           );
         } catch (_) {}
         if (loaded) {
-          setTimeout(triggerFirstHomePrompt, 160);
+          promptTimerId = setTimeout(triggerFirstHomePrompt, 160);
         } else {
-          resultTransition.homeIframe.addEventListener('load', () => {
-            setTimeout(triggerFirstHomePrompt, 160);
-          }, { once: true });
-          setTimeout(triggerFirstHomePrompt, 950);
+          loadHandler = () => {
+            loadHandler = null;
+            promptTimerId = setTimeout(triggerFirstHomePrompt, 160);
+          };
+          iframeEl.addEventListener('load', loadHandler, { once: true });
+          fallbackTimerId = setTimeout(triggerFirstHomePrompt, 950);
         }
       } else {
-        setTimeout(triggerFirstHomePrompt, 160);
+        promptTimerId = setTimeout(triggerFirstHomePrompt, 160);
       }
     };
 
@@ -3400,8 +3566,14 @@
       const correctVal = urlParams.get('correct') ? parseInt(urlParams.get('correct'), 10) : 0;
       const oneLifeShared = urlParams.get('onelife') === '1';
       const noHintShared = urlParams.get('nohint') === '1';
-      const maxHeartsParam = urlParams.get('maxhearts') ? parseInt(urlParams.get('maxhearts'), 10) : (oneLifeShared ? 1 : 3);
-      const heartsVal = urlParams.get('hearts') ? parseInt(urlParams.get('hearts'), 10) : maxHeartsParam;
+      const maxHeartsRaw = urlParams.get('maxhearts') !== null ? parseInt(urlParams.get('maxhearts'), 10) : (oneLifeShared ? 1 : MAX_HEARTS);
+      const safeMaxHearts = Number.isFinite(maxHeartsRaw)
+        ? Math.max(1, Math.min(MAX_HEARTS, maxHeartsRaw))
+        : MAX_HEARTS;
+      const heartsRaw = urlParams.get('hearts') !== null ? parseInt(urlParams.get('hearts'), 10) : safeMaxHearts;
+      const safeHearts = Number.isFinite(heartsRaw)
+        ? Math.max(0, Math.min(safeMaxHearts, heartsRaw))
+        : safeMaxHearts;
       const passRateParam = urlParams.get('passrate') !== null ? parseInt(urlParams.get('passrate'), 10) : 0;
       const timeVal = urlParams.get('time') || '00:00';
       resultTransition.showDetailImmediate({
@@ -3416,8 +3588,8 @@
         passRatePct: Number.isFinite(passRateParam) ? Math.max(0, Math.min(100, passRateParam)) : 0,
         noHintClear: noHintShared,
         oneLifeClear: oneLifeShared,
-        heartsLeft: Number.isFinite(heartsVal) ? heartsVal : maxHeartsParam,
-        maxHearts: Number.isFinite(maxHeartsParam) && maxHeartsParam > 0 ? maxHeartsParam : 3,
+        heartsLeft: safeHearts,
+        maxHearts: safeMaxHearts,
         timeText: timeVal,
         isNewBest: urlParams.get('newbest') === '1',
       });

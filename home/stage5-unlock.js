@@ -19,6 +19,19 @@
 (function (global) {
   'use strict';
 
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedParentMessage(e) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      if (e.origin !== window.location.origin) return false;
+    } else if (e.origin !== 'null') {
+      return false;
+    }
+    return e.source === window.parent;
+  }
+
   const PHASES = [
     { name: 'warning_release_scroll_stage4', t: 0.0 },
     { name: 'magic_circle_first_flames',     t: 1.5 },
@@ -652,7 +665,7 @@
           try { activePhaseCallback(ph.name, ph.t); } catch (_) {}
         }
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: 'scp-stage5-unlock-phase', phase: ph.name, time: ph.t }, '*');
+          window.parent.postMessage({ type: 'scp-stage5-unlock-phase', phase: ph.name, time: ph.t }, MSG_ORIGIN);
         }
       }
     }
@@ -1310,7 +1323,7 @@
       setScreenLocked(false);
 
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'scp-stage5-unlock-done' }, '*');
+        window.parent.postMessage({ type: 'scp-stage5-unlock-done' }, MSG_ORIGIN);
       } else if (window.SCPBgm) {
         window.SCPBgm.play('home', { fadeMs: 650 });
       }
@@ -1318,7 +1331,7 @@
 
     // Listen for parent play-engine messages
     window.addEventListener('message', (e) => {
-      if (!e.data) return;
+      if (!isTrustedParentMessage(e) || !e.data) return;
       if (e.data.type === 'scp-stage5-unlock-prepare') {
         prepare();
       } else if (e.data.type === 'scp-stage5-unlock-run') {

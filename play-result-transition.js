@@ -14,6 +14,10 @@
 (() => {
   'use strict';
 
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
   function createRng(seed) {
     let s = seed >>> 0;
     return () => {
@@ -48,7 +52,9 @@
   }
 
   function buildDetailHeartMarkup(heartsLeft, maxHearts, isSketch, uidPrefix) {
-    const lostCount = clamp(maxHearts - heartsLeft, 0, maxHearts);
+    const safeMax = clamp(Math.floor(Number(maxHearts) || 3), 1, 10);
+    const safeLeft = clamp(Math.floor(Number(heartsLeft ?? safeMax)), 0, safeMax);
+    const lostCount = clamp(safeMax - safeLeft, 0, safeMax);
     let html = '';
     if (isSketch) {
       html += `
@@ -62,7 +68,7 @@
             </pattern>
           </defs>
         </svg>`;
-      for (let i = 0; i < maxHearts; i++) {
+      for (let i = 0; i < safeMax; i++) {
         if (i < lostCount) {
           html += `
             <svg class="detail-heart-svg" viewBox="0 0 64 58" aria-hidden="true">
@@ -79,7 +85,7 @@
       return html;
     }
 
-    for (let i = 0; i < maxHearts; i++) {
+    for (let i = 0; i < safeMax; i++) {
       if (i < lostCount) {
         html += `
           <svg class="detail-heart-svg" viewBox="0 0 64 58" aria-hidden="true">
@@ -696,7 +702,6 @@
               </button>
             </div>
             <span id="detail-share-link-source" class="visually-hidden"></span>
-            <div id="detail-share-status" class="detail-share-status" role="status" aria-live="polite"></div>
           </div>
         </div>
       </section>
@@ -706,13 +711,14 @@
   }
 
   class PlayResultTransition {
-    constructor({ containerEl, playStageEl, device, onRequestRetry, onCurtainPlayComplete, onRequestHomeComplete }) {
+    constructor({ containerEl, playStageEl, device, onRequestRetry, onCurtainPlayComplete, onRequestHomeComplete, isStageUnlocked }) {
       this.containerEl = containerEl;
       this.playStageEl = playStageEl;
       this.device = device === 'mobile' ? 'mobile' : 'pc';
       this.onRequestRetry = typeof onRequestRetry === 'function' ? onRequestRetry : null;
       this.onCurtainPlayComplete = typeof onCurtainPlayComplete === 'function' ? onCurtainPlayComplete : null;
       this.onRequestHomeComplete = typeof onRequestHomeComplete === 'function' ? onRequestHomeComplete : null;
+      this.isStageUnlocked = typeof isStageUnlocked === 'function' ? isStageUnlocked : null;
 
       this.hostEl = createResultHostDOM(this.device);
       this.containerEl.appendChild(this.hostEl);
@@ -761,9 +767,6 @@
       this.detailShareSsBtn = this.hostEl.querySelector('#detail-share-ss');
       this.detailShareCopyBtn = this.hostEl.querySelector('#detail-share-copy');
       this.detailShareLinkSource = this.hostEl.querySelector('#detail-share-link-source');
-      this.detailShareStatusEl = this.hostEl.querySelector('#detail-share-status');
-      this.shareStatusTimer = 0;
-      this.lastShareAnnouncement = '';
       this.shareButtonTimers = new WeakMap();
 
       // Wire active buttons & keep all other buttons strictly disabled
@@ -839,9 +842,10 @@
         this.detailNextBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (this.isInputLocked || this.state !== 'detail') return;
+          if (this.isInputLocked || this.state !== 'detail' || this.detailNextBtn.disabled) return;
           // Stage 4 (Joker) "再挑戦" returns to Stage 4 PLAY; Stages 1–3 "次のステージへ" advances to Stage N+1 PLAY!
           const nextStageId = this.currentStageId >= 4 ? 4 : this.currentStageId + 1;
+          if (this.isStageUnlocked && !this.isStageUnlocked(nextStageId)) return;
           this.transitionCurtainToPlay({ stageId: nextStageId });
         });
       }
@@ -850,7 +854,7 @@
         this.detailRetryBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (this.isInputLocked || this.state !== 'detail') return;
+          if (this.isInputLocked || this.state !== 'detail' || this.detailRetryBtn.disabled) return;
           if (this.activeDetailData && this.activeDetailData.isLounge) {
             this.transitionCurtainToPlay({
               loungeConfig: {
@@ -860,6 +864,7 @@
               },
             });
           } else {
+            if (this.isStageUnlocked && !this.isStageUnlocked(this.currentStageId)) return;
             this.transitionCurtainToPlay({ stageId: this.currentStageId });
           }
         });
@@ -882,12 +887,22 @@
       this.homeLayerEl.id = 'home-screen-layer';
       this.homeLayerEl.className = 'home-screen-layer';
       this.homeLayerEl.setAttribute('aria-hidden', 'true');
+      this.homeLayerEl.inert = true;
       const homeSrc = this.device === 'mobile'
         ? './index.html?view=home&mode=mobile'
         : './index.html?view=home&mode=pc';
       this.homeLayerEl.innerHTML = `<iframe id="home-screen-iframe" class="home-screen-iframe" src="${homeSrc}" title="ホーム画面"></iframe>`;
       this.containerEl.appendChild(this.homeLayerEl);
       this.homeIframe = this.homeLayerEl.querySelector('#home-screen-iframe');
+      if (this.homeIframe) {
+        this.homeIframe.addEventListener('load', () => {
+          if (this.state === 'home' || this.homeLayerEl.classList.contains('is-active')) {
+            this.notifyHomeVisible();
+          } else {
+            this.notifyHomeHidden();
+          }
+        });
+      }
       this.currentStageId = 1;
       this.curtainRaf = 0;
 
@@ -931,6 +946,8 @@
         }
       };
       this._onWinKey = (e) => {
+        if (this.isInputLocked) return;
+        if (e.target && e.target.closest && e.target.closest('button')) return;
         if ((this.state === 'win_hold' || (this.state === 'result' && (this.resultMode === 'win' || this.resultMode === 'finish')))
           && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
@@ -1026,46 +1043,17 @@
     // =========================================================================
     // RESULT DETAIL SHARE BAR (X/Twitter, LINE, Screenshot PNG, Copy Link)
     // =========================================================================
-    reportShareFeedback(button, ok, message) {
-      if (button) {
-        clearTimeout(this.shareButtonTimers.get(button));
+    reportShareFeedback(button, ok) {
+      if (!button) return;
+      clearTimeout(this.shareButtonTimers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      this.shareButtonTimers.set(button, setTimeout(() => {
         button.removeAttribute('data-copied');
         button.removeAttribute('data-failed');
-        void button.offsetWidth;
-        button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
-        this.shareButtonTimers.set(button, setTimeout(() => {
-          button.removeAttribute('data-copied');
-          button.removeAttribute('data-failed');
-        }, 2200));
-      }
-
-      const statusEl = this.detailShareStatusEl;
-      if (!statusEl) return;
-      clearTimeout(this.shareStatusTimer);
-      statusEl.classList.remove('is-visible', 'is-error');
-      statusEl.textContent = '';
-
-      // Avoid VoiceOver skipping identical consecutive announcements (Modern Web Guidance copy-button)
-      let announced = String(message || '');
-      if (announced && announced === this.lastShareAnnouncement) {
-        announced += '\u00A0';
-      }
-      this.lastShareAnnouncement = announced;
-
-      requestAnimationFrame(() => {
-        statusEl.textContent = announced;
-        statusEl.classList.toggle('is-error', !ok);
-        statusEl.classList.add('is-visible');
-      });
-
-      this.shareStatusTimer = setTimeout(() => {
-        statusEl.classList.remove('is-visible', 'is-error');
-        setTimeout(() => {
-          if (!statusEl.classList.contains('is-visible')) {
-            statusEl.textContent = '';
-          }
-        }, 220);
-      }, 2400);
+      }, 2200));
     }
 
     async handleCopyResultLink(button, targetEl) {
@@ -1074,11 +1062,7 @@
       const linkText = (targetEl && targetEl.textContent.trim())
         || (shareApi ? shareApi.buildResultUrl(this.activeDetailData || {}) : 'https://scpowl.github.io/scp-quiz-preview/');
       const ok = shareApi ? await shareApi.copyText(linkText) : false;
-      this.reportShareFeedback(
-        button,
-        ok,
-        ok ? '結果画面へのリンクをコピーしました' : 'リンクのコピーに失敗しました'
-      );
+      this.reportShareFeedback(button, ok);
     }
 
     bindDetailShareActions() {
@@ -1089,10 +1073,7 @@
           if (this.isInputLocked || this.state !== 'detail' || !window.ResultShare) return;
           try {
             window.ResultShare.shareToTwitter(this.activeDetailData || {});
-            this.reportShareFeedback(null, true, 'X (Twitter) の投稿画面を開きました');
-          } catch (_) {
-            this.reportShareFeedback(null, false, 'X (Twitter) 共有の準備に失敗しました');
-          }
+          } catch (_) {}
         });
       }
 
@@ -1103,10 +1084,7 @@
           if (this.isInputLocked || this.state !== 'detail' || !window.ResultShare) return;
           try {
             window.ResultShare.shareToLine(this.activeDetailData || {});
-            this.reportShareFeedback(null, true, 'LINEの共有画面を開きました');
-          } catch (_) {
-            this.reportShareFeedback(null, false, 'LINE共有の準備に失敗しました');
-          }
+          } catch (_) {}
         });
       }
 
@@ -1123,9 +1101,9 @@
               this.activeDetailData || {},
               this.device
             );
-            this.reportShareFeedback(this.detailShareSsBtn, true, 'スクリーンショットを保存しました');
+            this.reportShareFeedback(this.detailShareSsBtn, true);
           } catch (_) {
-            this.reportShareFeedback(this.detailShareSsBtn, false, '画像の保存に失敗しました');
+            this.reportShareFeedback(this.detailShareSsBtn, false);
           } finally {
             delete this.detailShareSsBtn.dataset.busy;
           }
@@ -1178,6 +1156,8 @@
       this.playStageEl.style.visibility = 'hidden';
       this.homeLayerEl.classList.remove('is-revealing', 'is-active', 'is-reduced-fade', 'is-faded-in');
       this.homeLayerEl.setAttribute('aria-hidden', 'true');
+      this.homeLayerEl.inert = true;
+      this.notifyHomeHidden();
       this.whiteVeil.classList.remove('is-active');
       this.whiteVeil.style.opacity = '0';
       this.curtainVeil.classList.remove('is-active');
@@ -1210,7 +1190,14 @@
     notifyHomeVisible() {
       if (!this.homeIframe || !this.homeIframe.contentWindow) return;
       try {
-        this.homeIframe.contentWindow.postMessage({ type: 'scp-home-visible' }, '*');
+        this.homeIframe.contentWindow.postMessage({ type: 'scp-home-visible' }, MSG_ORIGIN);
+      } catch (_) {}
+    }
+
+    notifyHomeHidden() {
+      if (!this.homeIframe || !this.homeIframe.contentWindow) return;
+      try {
+        this.homeIframe.contentWindow.postMessage({ type: 'scp-home-hidden' }, MSG_ORIGIN);
       } catch (_) {}
     }
 
@@ -1218,8 +1205,8 @@
     focusHomeStage(stageId) {
       if (!this.homeIframe || !this.homeIframe.contentWindow) return;
       try {
-        this.homeIframe.contentWindow.postMessage({ type: 'scp-show-home' }, '*');
-        this.homeIframe.contentWindow.postMessage({ type: 'scp-focus-stage', stageId }, '*');
+        this.homeIframe.contentWindow.postMessage({ type: 'scp-show-home' }, MSG_ORIGIN);
+        this.homeIframe.contentWindow.postMessage({ type: 'scp-focus-stage', stageId }, MSG_ORIGIN);
       } catch (_) {}
     }
 
@@ -1433,6 +1420,7 @@
     transitionFadeToPlay({ stageId, loungeConfig, onComplete } = {}) {
       const targetStage = typeof stageId === 'number' ? stageId : (this.currentStageId || 1);
       if (!loungeConfig) this.currentStageId = targetStage;
+      this.state = 'transitioning';
       this.runCurtainFade(
         () => {
           this.resetToPlay({ keepCurtain: true });
@@ -1471,6 +1459,7 @@
 
       this._lastInspect = null;
       this.cancelTimers();
+      this.state = 'transitioning';
       this.setInputLocked(true);
       if (this.homeLayerEl) this.homeLayerEl.inert = true;
 
@@ -1495,7 +1484,7 @@
           if (typeof onCurtainOpenStart === 'function') onCurtainOpenStart();
         },
         onTransitionComplete: () => {
-          if (this.homeLayerEl) this.homeLayerEl.inert = false;
+          if (this.homeLayerEl) this.homeLayerEl.inert = true;
           this.setInputLocked(false);
           if (typeof onComplete === 'function') {
             onComplete();
@@ -1526,10 +1515,13 @@
           this.homeLayerEl.classList.remove('is-revealing', 'is-reduced-fade', 'is-faded-in');
           this.homeLayerEl.classList.add('is-active');
           this.homeLayerEl.setAttribute('aria-hidden', 'false');
+          this.homeLayerEl.inert = true;
           this.notifyHomeVisible();
           if (this.onRequestHomeComplete) this.onRequestHomeComplete();
         },
         () => {
+          this.homeLayerEl.inert = false;
+          this.setInputLocked(false);
           if (typeof onComplete === 'function') onComplete();
         }
       );
@@ -1581,6 +1573,8 @@
           this.playStageEl.style.clipPath = 'none';
           this.homeLayerEl.classList.remove('is-revealing', 'is-active', 'is-reduced-fade', 'is-faded-in');
           this.homeLayerEl.setAttribute('aria-hidden', 'true');
+          this.homeLayerEl.inert = true;
+          this.notifyHomeHidden();
           this.whiteVeil.classList.remove('is-active');
           this.whiteVeil.style.opacity = '0';
           this.fxCanvas.classList.remove('is-active');
@@ -2125,6 +2119,8 @@
         this.srHeading.textContent = `${headingTag} ${stageLabel} 正解 ${scText} タイム ${tmText}`;
       }
 
+      const safeMaxHearts = clamp(Math.floor(Number(maxHearts) || 3), 1, 10);
+      const safeHeartsLeft = clamp(Math.floor(Number(heartsLeft ?? safeMaxHearts)), 0, safeMaxHearts);
       this.activeDetailData = {
         isLounge: Boolean(isLounge),
         difficulty,
@@ -2139,8 +2135,8 @@
         passRatePct: resolvedPassRatePct,
         noHintClear: showNoHintMedal,
         oneLifeClear: showOneLifeMedal,
-        heartsLeft,
-        maxHearts,
+        heartsLeft: safeHeartsLeft,
+        maxHearts: safeMaxHearts,
         timeText: tmText,
         isNewBest: Boolean(isNewBest),
       };
@@ -2163,6 +2159,9 @@
       // Stage 3 -> Stage 4 ("オール・イン: ジョーカー") gets purple Joker styling + peeking Joker face icon!
       const isFinalStage = !isLounge && stageId >= 4;
       const isStageToJoker = !isLounge && stageId === 3;
+      const nextStageId = stageId >= 4 ? 4 : stageId + 1;
+      const canPlayNext = isLounge || !this.isStageUnlocked || this.isStageUnlocked(nextStageId);
+      const canPlayRetry = isLounge || !this.isStageUnlocked || this.isStageUnlocked(stageId);
       this.hostEl.querySelectorAll('.js-detail-next-btn').forEach((el) => {
         el.classList.toggle('is-joker-next', isStageToJoker);
       });
@@ -2172,11 +2171,21 @@
       this.hostEl.querySelectorAll('.js-detail-next-arrow').forEach((el) => {
         el.style.display = isFinalStage ? 'none' : '';
       });
+      if (this.detailNextBtn) {
+        this.detailNextBtn.disabled = !canPlayNext;
+        if (canPlayNext) this.detailNextBtn.removeAttribute('aria-disabled');
+        else this.detailNextBtn.setAttribute('aria-disabled', 'true');
+      }
+      if (this.detailRetryBtn) {
+        this.detailRetryBtn.disabled = !canPlayRetry;
+        if (canPlayRetry) this.detailRetryBtn.removeAttribute('aria-disabled');
+        else this.detailRetryBtn.setAttribute('aria-disabled', 'true');
+      }
 
       const skHearts = this.hostEl.querySelector('.js-detail-hearts-sketch');
       const colHearts = this.hostEl.querySelector('.js-detail-hearts-color');
-      if (skHearts) skHearts.innerHTML = buildDetailHeartMarkup(heartsLeft, maxHearts, true, `${this.device}-dsk`);
-      if (colHearts) colHearts.innerHTML = buildDetailHeartMarkup(heartsLeft, maxHearts, false, `${this.device}-dcol`);
+      if (skHearts) skHearts.innerHTML = buildDetailHeartMarkup(safeHeartsLeft, safeMaxHearts, true, `${this.device}-dsk`);
+      if (colHearts) colHearts.innerHTML = buildDetailHeartMarkup(safeHeartsLeft, safeMaxHearts, false, `${this.device}-dcol`);
 
       if (this.detailShareLinkSource && window.ResultShare) {
         this.detailShareLinkSource.textContent = window.ResultShare.buildResultUrl(this.activeDetailData);
@@ -2195,7 +2204,7 @@
           ? `ラウンジリザルト ${diffText} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`
           : (detailMode === 'stage5'
             ? `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 正答率 ${accuracyPct}% パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`
-            : `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 残ライフ ${heartsLeft} パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`);
+            : `リザルト ${stageLabel} ${stageName} 正解 ${safeCorrect}/${safeTotal} 残ライフ ${safeHeartsLeft} パス率 ${resolvedPassRatePct}% タイム ${tmText}${medalSuffix}`);
       }
     }
 
@@ -2616,6 +2625,8 @@
       this.resetNewBestBadge();
       this.homeLayerEl.classList.remove('is-revealing', 'is-active', 'is-reduced-fade', 'is-faded-in');
       this.homeLayerEl.setAttribute('aria-hidden', 'true');
+      this.homeLayerEl.inert = true;
+      this.notifyHomeHidden();
       this.playStageEl.style.clipPath = 'none';
       this.playStageEl.style.visibility = 'visible';
     }

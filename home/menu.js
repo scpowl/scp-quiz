@@ -11,6 +11,19 @@
 (function (global) {
   'use strict';
 
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedMessage(e) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      if (e.origin !== window.location.origin) return false;
+    } else if (e.origin !== 'null') {
+      return false;
+    }
+    return e.source === window.parent || e.source === window;
+  }
+
   const STATS_META = [
     {
       key: 'maxStreak',
@@ -137,7 +150,7 @@
     } catch (_) {}
     if (window.parent && window.parent !== window) {
       try {
-        window.parent.postMessage({ type: 'scp-settings-change', settings: clean }, '*');
+        window.parent.postMessage({ type: 'scp-settings-change', settings: clean }, MSG_ORIGIN);
       } catch (_) {}
     } else if (window.SCPBgm) {
       if (typeof window.SCPBgm.setEnabled === 'function') window.SCPBgm.setEnabled(clean.soundEnabled);
@@ -907,10 +920,25 @@
         if (nextS5) window.localStorage.setItem(STAGE5_UNLOCK_KEY, '1');
         else window.localStorage.removeItem(STAGE5_UNLOCK_KEY);
       } catch (_) {}
-      if (d.bestRecords && typeof d.bestRecords === 'object') {
-        try { window.localStorage.setItem(BEST_RECORDS_STORAGE_KEY, JSON.stringify(d.bestRecords)); } catch (_) {}
+      if (d.bestRecords && typeof d.bestRecords === 'object' && !Array.isArray(d.bestRecords)) {
+        const cleanBest = {};
+        Object.keys(d.bestRecords).forEach((k) => {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+          const entry = d.bestRecords[k];
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+          const item = {
+            correct: Math.max(0, Number(entry.correct) || 0),
+            time: Math.max(0, Number(entry.time) || 0),
+            updatedAt: Math.max(0, Number(entry.updatedAt) || 0)
+          };
+          if (entry.finishedMatches !== undefined) {
+            item.finishedMatches = Math.max(0, Math.floor(Number(entry.finishedMatches) || 0));
+          }
+          cleanBest[k] = item;
+        });
+        try { window.localStorage.setItem(BEST_RECORDS_STORAGE_KEY, JSON.stringify(cleanBest)); } catch (_) {}
       }
-      if (d.stats && typeof d.stats === 'object') {
+      if (d.stats && typeof d.stats === 'object' && !Array.isArray(d.stats)) {
         const cleanStats = {
           maxStreak: Math.max(0, Number(d.stats.maxStreak) || 0),
           currentStreak: Math.max(0, Number(d.stats.currentStreak) || 0),
@@ -933,7 +961,7 @@
           }));
         try { window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(cleanHist)); } catch (_) {}
       }
-      if (d.tutorialSeen && typeof d.tutorialSeen === 'object') {
+      if (d.tutorialSeen && typeof d.tutorialSeen === 'object' && !Array.isArray(d.tutorialSeen)) {
         try { window.localStorage.setItem(TUTORIAL_SEEN_STORAGE_KEY, JSON.stringify(d.tutorialSeen)); } catch (_) {}
       }
 
@@ -941,18 +969,15 @@
       refreshRecords();
 
       // Sync home progression and parent shell live
-      window.postMessage({ type: 'scp-sync-progress', maxUnlockedStage: nextMaxStage, stage5Unlocked: nextS5 }, '*');
-      try {
-      window.dispatchEvent(new CustomEvent('scp-home-settings-updated', { detail: { ...clean } }));
-    } catch (_) {}
-    if (window.parent && window.parent !== window) {
+      window.postMessage({ type: 'scp-sync-progress', maxUnlockedStage: nextMaxStage, stage5Unlocked: nextS5 }, MSG_ORIGIN);
+      if (window.parent && window.parent !== window) {
         try {
           window.parent.postMessage({
             type: 'scp-save-imported',
             settings: nextSettings,
             maxUnlockedStage: nextMaxStage,
             stage5Unlocked: nextS5
-          }, '*');
+          }, MSG_ORIGIN);
         } catch (_) {}
       }
     }
@@ -1058,7 +1083,7 @@
     }
 
     window.addEventListener('message', (e) => {
-      if (!e.data) return;
+      if (!isTrustedMessage(e) || !e.data) return;
       if (e.data.type === 'scp-sync-settings' && e.data.settings) {
         syncSwitchInputsFromSettings(e.data.settings);
       } else if (e.data.type === 'scp-sync-records') {

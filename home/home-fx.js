@@ -4,6 +4,17 @@
 (function (global) {
   'use strict';
 
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  function isTrustedMessageOrigin(origin) {
+    if (window.location.origin && window.location.origin !== 'null') {
+      return origin === window.location.origin;
+    }
+    return origin === 'null';
+  }
+
   // Disable pinch-zoom & Ctrl/Cmd zoom completely inside Home/Lounge/Menu document too
   document.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) e.preventDefault();
@@ -769,7 +780,7 @@
       e.stopPropagation();
       const stageId = Number(card.getAttribute('data-stage-id')) || 1;
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'scp-play-stage', stageId }, '*');
+        window.parent.postMessage({ type: 'scp-play-stage', stageId }, MSG_ORIGIN);
       }
     });
 
@@ -796,6 +807,8 @@
     }
 
     window.addEventListener('message', (e) => {
+      if (!isTrustedMessageOrigin(e.origin)) return;
+      if (e.source !== window.parent && e.source !== window) return;
       if (!e.data) return;
       if (e.data.type === 'scp-sync-progress') {
         syncFromStorage(e.data.maxUnlockedStage, e.data.stage5Unlocked);
@@ -847,7 +860,7 @@
         e.preventDefault();
         e.stopPropagation();
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: 'scp-start-tutorial' }, '*');
+          window.parent.postMessage({ type: 'scp-start-tutorial' }, MSG_ORIGIN);
         }
       });
     });
@@ -919,6 +932,7 @@
     }
 
     window.addEventListener('message', (e) => {
+      if (!isTrustedMessageOrigin(e.origin) || e.source !== window.parent) return;
       if (!e.data || e.data.type !== 'scp-tutorial-cmd') return;
       const { reqId, action, stageId, tabKey, diffId, countVal, selectors, instant } = e.data;
 
@@ -982,7 +996,7 @@
           requestAnimationFrame(() => {
             const rect = selectors ? measureSelectors(selectors) : null;
             if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'scp-tutorial-reply', reqId, rect }, '*');
+              window.parent.postMessage({ type: 'scp-tutorial-reply', reqId, rect }, MSG_ORIGIN);
             }
           });
         });

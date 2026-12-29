@@ -471,32 +471,38 @@
     }
   }
 
-  // Only instantiate the BGM manager automatically in the top-level window
-  // (embedded iframes delegate BGM cleanly to the parent shell via postMessage)
-  const isEmbedded = (() => {
+  // Delegate BGM to parent shell ONLY when running inside the app's own embedded Home iframe
+  // (external site iframe embeds of index.html must still run their own BgmManager!)
+  const MSG_ORIGIN = (window.location.origin && window.location.origin !== 'null')
+    ? window.location.origin
+    : '*';
+
+  const isHomeSubframe = (() => {
     try {
-      return window.parent !== window;
+      if (window.parent === window) return false;
+      if (window.__SCP_APP_BOOT__ && window.__SCP_APP_BOOT__.view === 'home') return true;
+      return new URLSearchParams(window.location.search).get('view') === 'home';
     } catch (_) {
-      return true;
+      return false;
     }
   })();
 
-  if (!isEmbedded) {
+  if (!isHomeSubframe) {
     window.SCPBgm = new BgmManager();
   } else {
-    // Embedded child proxy: forwards BGM commands & audio-unlock gestures to parent shell
+    // Embedded Home iframe proxy: forwards BGM commands & audio-unlock gestures to parent shell
     window.SCPBgm = {
       play(trackKey, opts) {
-        try { window.parent.postMessage({ type: 'scp-bgm-play', track: trackKey, opts: opts || {} }, '*'); } catch (_) {}
+        try { window.parent.postMessage({ type: 'scp-bgm-play', track: trackKey, opts: opts || {} }, MSG_ORIGIN); } catch (_) {}
       },
       stop(fadeMs) {
-        try { window.parent.postMessage({ type: 'scp-bgm-stop', fadeMs }, '*'); } catch (_) {}
+        try { window.parent.postMessage({ type: 'scp-bgm-stop', fadeMs }, MSG_ORIGIN); } catch (_) {}
       },
       playSfx(sfxKey) {
-        try { window.parent.postMessage({ type: 'scp-sfx-play', key: sfxKey }, '*'); } catch (_) {}
+        try { window.parent.postMessage({ type: 'scp-sfx-play', key: sfxKey }, MSG_ORIGIN); } catch (_) {}
       },
       unlock() {
-        try { window.parent.postMessage({ type: 'scp-audio-unlock' }, '*'); } catch (_) {}
+        try { window.parent.postMessage({ type: 'scp-audio-unlock' }, MSG_ORIGIN); } catch (_) {}
       },
       setEnabled() {},
       setCalmPlayMusic() {},
@@ -505,7 +511,7 @@
     };
 
     const forwardUnlock = () => {
-      try { window.parent.postMessage({ type: 'scp-audio-unlock' }, '*'); } catch (_) {}
+      try { window.parent.postMessage({ type: 'scp-audio-unlock' }, MSG_ORIGIN); } catch (_) {}
     };
     window.addEventListener('pointerdown', forwardUnlock, { capture: true, passive: true });
     window.addEventListener('keydown', forwardUnlock, { capture: true, passive: true });
