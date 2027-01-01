@@ -1060,7 +1060,7 @@
       if (this.isInputLocked || this.state !== 'detail') return;
       const shareApi = window.ResultShare;
       const linkText = (targetEl && targetEl.textContent.trim())
-        || (shareApi ? shareApi.buildResultUrl(this.activeDetailData || {}) : 'https://scpowl.github.io/scp-quiz-preview/');
+        || (shareApi ? shareApi.buildResultUrl(this.activeDetailData || {}) : 'https://scpowl.github.io/scp-quiz');
       const ok = shareApi ? await shareApi.copyText(linkText) : false;
       this.reportShareFeedback(button, ok);
     }

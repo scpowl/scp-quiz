@@ -59,7 +59,7 @@
     getCachedAssetImages();
   }
 
-  const FIXED_SHARE_URL = 'https://scpowl.github.io/scp-quiz-preview/';
+  const FIXED_SHARE_URL = 'https://scpowl.github.io/scp-quiz';
 
   function buildResultUrl() {
     return FIXED_SHARE_URL;
