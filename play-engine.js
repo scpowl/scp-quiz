@@ -635,12 +635,7 @@
 
   function formatAnswerCutinSub(question) {
     if (!question) return '';
-    const ans = formatDisplayAnswer(question.answer);
-    const rd = String(question.reading || '');
-    if (rd && normalizeAnswer(rd) !== normalizeAnswer(ans) && (ans.length + rd.length) <= 28) {
-      return `${ans}（${rd}）`;
-    }
-    return ans;
+    return formatDisplayAnswer(question.answer);
   }
 
   function pickFairHintCharIndex(answerStr) {
